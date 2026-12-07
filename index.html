@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>South Bihar Logistics — Booking, Docket Confirmation &amp; Dispatch Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
+
+  <!-- Top Navigation -->
+  <header class="navbar no-print">
+    <div class="container nav-inner">
+      <a href="#home" class="brand-lockup">
+        <img src="assets/sbl-logo.jpeg" alt="South Bihar Logistics Logo" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">SOUTH BIHAR LOGISTICS</span>
+          <span class="brand-tag">Connecting Bihar, Delivering India</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#home" class="nav-link">Home</a>
+        <a href="#services" class="nav-link">Tariff &amp; Services</a>
+        <a href="#booking" class="nav-link">Book Shipment</a>
+        <a href="#track" class="nav-link">Track &amp; History</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="tel:9155014226" class="care-pill" title="Customer Care">
+          <span class="pulse-dot"></span>
+          <span>Care: 9155014226</span>
+        </a>
+        <div id="nav-auth-slot"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="no-print">
+    <!-- Hero Section -->
+    <section id="home" class="hero-section">
+      <div class="hero-bg-grid"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow-badge">
+            <span>GSTIN: 10GUXPK9546L1ZQ</span>
+            <span class="sep">•</span>
+            <span>Patna to Across Bihar</span>
+          </div>
+          <h1>Book Cargo Across Bihar with Instant <span class="accent-text">Docket Confirmation</span></h1>
+          <p class="hero-subtitle">
+            Register once, enter your goods dimensions (<strong>L × B × H</strong>) and approximate weight, and receive an instant non-negotiable docket copy. South Bihar Logistics verifies actual weight, LR No., and vehicle dispatch details at pickup.
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="#booking" class="btn btn-primary btn-lg">
+              Book a Shipment
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a href="#track" class="btn btn-outline-light btn-lg">Track Docket</a>
+          </div>
+
+          <div class="tariff-strip">
+            <div class="tariff-chip">
+              <span class="chip-label">Freight Rate</span>
+              <span class="chip-val">₹7 / kg</span>
+            </div>
+            <div class="tariff-chip">
+              <span class="chip-label">Loading / Unloading</span>
+              <span class="chip-val">₹500 each side</span>
+            </div>
+            <div class="tariff-chip">
+              <span class="chip-label">ODA Charges</span>
+              <span class="chip-val">₹800 (Out of Area)</span>
+            </div>
+            <div class="tariff-chip">
+              <span class="chip-label">GST</span>
+              <span class="chip-val">5% (2.5% + 2.5%)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-card-wrap">
+          <div class="quick-track-card">
+            <div class="card-header-row">
+              <div>
+                <span class="mini-label">LIVE SHIPMENT LOOKUP</span>
+                <h2>Track Your Docket</h2>
+              </div>
+              <span class="status-tag">24×7 Dispatch</span>
+            </div>
+
+            <form id="hero-track-form" class="hero-track-form">
+              <label for="hero-docket-input" class="sr-only">Docket Number</label>
+              <input id="hero-docket-input" type="text" placeholder="Enter Docket No. (e.g. SBL2026120001)" required />
+              <button type="submit" class="btn btn-accent">Track</button>
+            </form>
+
+            <div class="sample-docket-links">
+              <span>Try sample:</span>
+              <button type="button" class="link-chip js-quick-track" data-docket="SBL2026120001">SBL2026120001</button>
+              <button type="button" class="link-chip js-quick-track" data-docket="SBL2026120002">SBL2026120002</button>
+            </div>
+
+            <div class="service-pillars">
+              <div class="pillar"><span>🚚</span> Transport</div>
+              <div class="pillar"><span>📦</span> Cargo</div>
+              <div class="pillar"><span>✉️</span> Parcel</div>
+              <div class="pillar"><span>🧾</span> Freight</div>
+              <div class="pillar"><span>🏠</span> Door-to-Door</div>
+              <div class="pillar"><span>📍</span> Tracking</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Services & Transparent Rate Structure -->
+    <section id="services" class="section-light">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">TRANSPARENT PRICING &amp; WORKFLOW</span>
+          <h2>Simple Two-Step Dispatch Process</h2>
+          <p>Instant customer booking from anywhere in Bihar, followed by verified pickup completion by our logistics team.</p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="info-card">
+            <div class="step-num">01</div>
+            <h3>Register &amp; Sign In</h3>
+            <p>Create your customer/consignor profile once with your business name, phone, pickup address, and optional GSTIN.</p>
+          </article>
+          <article class="info-card">
+            <div class="step-num">02</div>
+            <h3>Enter L × B × H &amp; Weight</h3>
+            <p>Provide consignee destination hub, goods description, package dimensions (L × B × H), and approximate weight in kg.</p>
+          </article>
+          <article class="info-card">
+            <div class="step-num">03</div>
+            <h3>Instant Docket Copy</h3>
+            <p>Receive a printable non-negotiable confirmation docket with a unique barcode, freight estimate, and 5% GST breakdown.</p>
+          </article>
+          <article class="info-card">
+            <div class="step-num">04</div>
+            <h3>Pickup Verification</h3>
+            <p>At pickup, South Bihar Logistics enters actual weight, LR No., Vehicle No., driver details, and updates transit status.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Customer Auth & Booking Workspace -->
+    <section id="booking" class="section-booking">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">ONLINE SHIPMENT BOOKING</span>
+          <h2>Customer Registration &amp; Cargo Booking</h2>
+          <p>Sign in or register below to book your shipment from Patna across Bihar and generate your official Docket Confirmation.</p>
+        </div>
+
+        <!-- Account Status / Auth Bar -->
+        <div id="auth-gate-card" class="auth-panel">
+          <div class="auth-panel-grid">
+            <div class="auth-intro">
+              <span class="mini-pill">CUSTOMER PORTAL</span>
+              <h3>Sign in or Register to Book</h3>
+              <p>Your shipper details are saved securely for instant repeat bookings and full monthly tracking.</p>
+              <div class="demo-creds-box">
+                <div>
+                  <strong>Quick Demo Account:</strong>
+                  <code>abc.traders@example.com</code> / <code>demo1234</code>
+                </div>
+                <button type="button" id="fill-demo-login-btn" class="btn btn-sm btn-secondary">Auto-Fill &amp; Sign In</button>
+              </div>
+            </div>
+
+            <div class="auth-forms-box">
+              <div class="auth-tabs" role="tablist">
+                <button type="button" class="auth-tab active" data-auth-tab="register">Register New User</button>
+                <button type="button" class="auth-tab" data-auth-tab="login">Customer Login</button>
+              </div>
+
+              <!-- Register Form -->
+              <form id="register-form" class="auth-form">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="reg-name">Customer / Business Name *</label>
+                    <input id="reg-name" type="text" placeholder="e.g. M/s. ABC Traders" required />
+                  </div>
+                  <div class="field">
+                    <label for="reg-phone">Mobile Number (10 digits) *</label>
+                    <input id="reg-phone" type="tel" maxlength="10" placeholder="e.g. 9876543210" required />
+                  </div>
+                  <div class="field">
+                    <label for="reg-email">Email Address *</label>
+                    <input id="reg-email" type="email" placeholder="name@company.com" required />
+                  </div>
+                  <div class="field">
+                    <label for="reg-password">Create Password *</label>
+                    <input id="reg-password" type="password" minlength="4" placeholder="Min 4 characters" required />
+                  </div>
+                  <div class="field">
+                    <label for="reg-city">City / Hub</label>
+                    <input id="reg-city" type="text" value="Patna" placeholder="e.g. Patna / Hajipur" />
+                  </div>
+                  <div class="field">
+                    <label for="reg-gst">GST No. (Optional)</label>
+                    <input id="reg-gst" type="text" maxlength="15" placeholder="e.g. 10ABCDE1234F1Z5" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="reg-address">Full Pickup Address *</label>
+                  <input id="reg-address" type="text" placeholder="Shop/Plot No., Road, Area, District, PIN" required />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Register &amp; Continue to Booking</button>
+              </form>
+
+              <!-- Login Form -->
+              <form id="login-form" class="auth-form hidden">
+                <div class="field">
+                  <label for="login-identifier">Registered Email or Mobile Number *</label>
+                  <input id="login-identifier" type="text" placeholder="abc.traders@example.com or 9876543210" required />
+                </div>
+                <div class="field">
+                  <label for="login-password">Password *</label>
+                  <input id="login-password" type="password" placeholder="Enter your password" required />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Sign In to Book Shipment</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logged-in Banner -->
+        <div id="logged-in-banner" class="logged-banner hidden">
+          <div class="logged-user-info">
+            <div class="avatar-circle" id="user-avatar-initials">AB</div>
+            <div>
+              <div class="logged-title">
+                <strong id="logged-user-name">Customer</strong>
+                <span class="verified-chip">Signed In</span>
+              </div>
+              <div class="logged-meta" id="logged-user-meta">Phone • Email • GST</div>
+            </div>
+          </div>
+          <div class="logged-actions">
+            <a href="#track" class="btn btn-sm btn-secondary">View My Bookings</a>
+            <button type="button" id="logout-btn" class="btn btn-sm btn-outline-dark">Sign Out</button>
+          </div>
+        </div>
+
+        <!-- Booking Form + Sticky Fare Calculator -->
+        <form id="booking-form" class="booking-workspace">
+          <div class="booking-main-col">
+            <!-- Party Details -->
+            <div class="form-card">
+              <div class="form-card-head">
+                <h3>1. Shipper &amp; Consignee Details</h3>
+                <span class="hint-tag">Shipper auto-filled from your profile</span>
+              </div>
+              <div class="party-split">
+                <div class="party-box">
+                  <h4>Shipper (Consignor)</h4>
+                  <div class="field">
+                    <label for="shipper-name">Shipper Name *</label>
+                    <input id="shipper-name" type="text" placeholder="Consignor / Business Name" required />
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="shipper-phone">Phone *</label>
+                      <input id="shipper-phone" type="tel" maxlength="10" placeholder="10-digit mobile" required />
+                    </div>
+                    <div class="field">
+                      <label for="shipper-gst">GST No. (Optional)</label>
+                      <input id="shipper-gst" type="text" maxlength="15" placeholder="10XXXXX..." />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="shipper-address">Pickup Address *</label>
+                    <textarea id="shipper-address" rows="2" placeholder="Full pickup address in Patna / Bihar" required></textarea>
+                  </div>
+                </div>
+
+                <div class="party-box">
+                  <h4>Consignee (Receiver)</h4>
+                  <div class="field">
+                    <label for="consignee-name">Consignee Name *</label>
+                    <input id="consignee-name" type="text" placeholder="Receiver / Firm Name" required />
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="consignee-phone">Receiver Phone *</label>
+                      <input id="consignee-phone" type="tel" maxlength="10" placeholder="10-digit mobile" required />
+                    </div>
+                    <div class="field">
+                      <label for="consignee-hub">Destination Hub (Bihar) *</label>
+                      <select id="consignee-hub" required>
+                        <option value="Saran Hub">Saran Hub (Chhapra)</option>
+                        <option value="Hajipur (Vaishali)">Hajipur (Vaishali)</option>
+                        <option value="Muzaffarpur Hub">Muzaffarpur Hub</option>
+                        <option value="Gaya Hub">Gaya Hub</option>
+                        <option value="Darbhanga Hub">Darbhanga Hub</option>
+                        <option value="Bhagalpur Hub">Bhagalpur Hub</option>
+                        <option value="Begusarai Hub">Begusarai Hub</option>
+                        <option value="Purnia Hub">Purnia Hub</option>
+                        <option value="Nalanda (Bihar Sharif)">Nalanda (Bihar Sharif)</option>
+                        <option value="Ara (Bhojpur)">Ara (Bhojpur)</option>
+                        <option value="Motihari (East Champaran)">Motihari (East Champaran)</option>
+                        <option value="Samastipur Hub">Samastipur Hub</option>
+                        <option value="Siwan Hub">Siwan Hub</option>
+                        <option value="Sasaram (Rohtas)">Sasaram (Rohtas)</option>
+                        <option value="Katihar Hub">Katihar Hub</option>
+                        <option value="Munger Hub">Munger Hub</option>
+                        <option value="Patna-HQ">Patna-HQ (Local)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="consignee-gst">Receiver GST (Optional)</label>
+                      <input id="consignee-gst" type="text" maxlength="15" placeholder="Optional" />
+                    </div>
+                    <div class="field">
+                      <label for="booking-branch">Booking Branch</label>
+                      <select id="booking-branch">
+                        <option value="Patna-HQ">Patna-HQ</option>
+                        <option value="Hajipur Branch">Hajipur Branch</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="consignee-address">Delivery Address *</label>
+                    <textarea id="consignee-address" rows="2" placeholder="Full delivery address with PIN code" required></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Goods Specification -->
+            <div class="form-card">
+              <div class="form-card-head">
+                <div>
+                  <h3>2. Goods Specification (L × B × H &amp; Approx Weight)</h3>
+                  <p class="card-sub">Add one or more articles. Dimensions help our pickup team assign the right vehicle.</p>
+                </div>
+                <button type="button" id="add-item-btn" class="btn btn-sm btn-secondary">+ Add Article</button>
+              </div>
+
+              <div id="goods-items-container" class="goods-items-list"></div>
+            </div>
+
+            <!-- Options & Charges -->
+            <div class="form-card">
+              <div class="form-card-head">
+                <h3>3. Handling, ODA &amp; Payment Options</h3>
+                <span class="hint-tag">Firm verifies actual weight &amp; vehicle at pickup</span>
+              </div>
+
+              <div class="options-grid">
+                <label class="check-card">
+                  <input type="checkbox" id="opt-loading" checked />
+                  <div>
+                    <strong>Origin Loading Charge</strong>
+                    <span>₹500 (Patna / Origin Side)</span>
+                  </div>
+                </label>
+                <label class="check-card">
+                  <input type="checkbox" id="opt-unloading" checked />
+                  <div>
+                    <strong>Destination Unloading Charge</strong>
+                    <span>₹500 (Delivery Side)</span>
+                  </div>
+                </label>
+                <label class="check-card">
+                  <input type="checkbox" id="opt-oda" />
+                  <div>
+                    <strong>Out of Delivery Area (ODA)</strong>
+                    <span>+ ₹800 for remote / off-hub locations</span>
+                  </div>
+                </label>
+              </div>
+
+              <div class="form-grid-2" style="margin-top: 16px;">
+                <div class="field">
+                  <label for="payment-basis">Freight Payment Basis</label>
+                  <select id="payment-basis">
+                    <option value="To Pay">To Pay (Payable at Delivery)</option>
+                    <option value="Paid">Paid (Prepaid by Shipper)</option>
+                    <option value="To Be Billed">To Be Billed (RTGS/NEFT/Cash)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="payment-terms">Payment Mode / Note</label>
+                  <input id="payment-terms" type="text" value="RTGS/NEFT/Cash as per agreement" />
+                </div>
+              </div>
+
+              <div class="pickup-notice">
+                <strong>Note on Pickup Completion:</strong> At the time of pickup, South Bihar Logistics will weigh the consignment, assign an <strong>LR No.</strong> &amp; <strong>Vehicle No.</strong>, and confirm final charges if actual weight or ODA differs.
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky Summary Column -->
+          <aside class="booking-summary-col">
+            <div class="summary-card">
+              <div class="summary-head">
+                <span>ESTIMATED TARIFF SUMMARY</span>
+                <span class="rate-badge">₹7 / kg</span>
+              </div>
+
+              <div class="summary-rows">
+                <div class="sum-row">
+                  <span>Approx. Total Weight</span>
+                  <strong id="sum-weight">0.00 Kg</strong>
+                </div>
+                <div class="sum-row">
+                  <span>Freight (<span id="sum-weight-calc">0</span> kg × ₹7)</span>
+                  <strong id="sum-freight">₹0.00</strong>
+                </div>
+                <div class="sum-row">
+                  <span>Loading Charge</span>
+                  <strong id="sum-loading">₹500.00</strong>
+                </div>
+                <div class="sum-row">
+                  <span>Unloading Charge</span>
+                  <strong id="sum-unloading">₹500.00</strong>
+                </div>
+                <div class="sum-row">
+                  <span>ODA Charges</span>
+                  <strong id="sum-oda">₹0.00</strong>
+                </div>
+                <div class="sum-divider"></div>
+                <div class="sum-row">
+                  <span>Sub Total</span>
+                  <strong id="sum-subtotal">₹1,000.00</strong>
+                </div>
+                <div class="sum-row muted">
+                  <span>SGST (2.5%)</span>
+                  <span id="sum-sgst">₹25.00</span>
+                </div>
+                <div class="sum-row muted">
+                  <span>CGST (2.5%)</span>
+                  <span id="sum-cgst">₹25.00</span>
+                </div>
+                <div class="sum-total">
+                  <span>Estimated Grand Total</span>
+                  <strong id="sum-grand">₹1,050.00</strong>
+                </div>
+              </div>
+
+              <button type="submit" id="submit-booking-btn" class="btn btn-accent btn-lg btn-block">
+                Confirm Booking &amp; Generate Docket
+              </button>
+              <p class="summary-footnote">
+                Risk: Owner Risk • GST 5% Included • Non-Negotiable Confirmation Docket issued immediately.
+              </p>
+            </div>
+          </aside>
+        </form>
+      </div>
+    </section>
+
+    <!-- Track & Customer Booking History -->
+    <section id="track" class="section-light">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">SHIPMENT TRACKING &amp; MY BOOKINGS</span>
+          <h2>Live Docket Status &amp; Confirmation Copies</h2>
+          <p>Check pickup updates (LR No., Vehicle No., Actual Weight) entered by South Bihar Logistics or download your confirmation docket.</p>
+        </div>
+
+        <div class="track-search-bar">
+          <input id="track-page-input" type="text" placeholder="Search by Docket Number (e.g. SBL2026120001)" />
+          <button type="button" id="track-page-btn" class="btn btn-primary">Search Docket</button>
+        </div>
+
+        <div id="track-result-box" class="track-result-box hidden"></div>
+
+        <div id="customer-history-wrap" class="history-wrap">
+          <div class="history-head">
+            <h3>My Booked Shipments</h3>
+            <span id="history-count-pill" class="hint-tag">Sign in to view your bookings</span>
+          </div>
+          <div id="customer-history-list" class="history-table-wrap"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Official Footer -->
+  <footer class="site-footer no-print">
+    <div class="container footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="assets/sbl-logo.jpeg" alt="SBL" class="footer-logo" />
+          <div>
+            <strong>SOUTH BIHAR LOGISTICS</strong>
+            <span>Connecting Bihar, Delivering India</span>
+          </div>
+        </div>
+        <p class="footer-address">
+          Near Axis Bank, Daulatpur, Devariya, Hajipur, Vaishali, Bihar - 844101
+        </p>
+      </div>
+      <div>
+        <h4>Official Registration</h4>
+        <ul class="footer-list">
+          <li>Proprietor: <strong>Ravi Kumar</strong></li>
+          <li>GSTIN: <code>10GUXPK9546L1ZQ</code></li>
+          <li>PAN: <code>GUXPK9546L</code></li>
+          <li>State: <strong>Bihar</strong> (Jurisdiction: Hajipur)</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Customer Care &amp; Support</h4>
+        <ul class="footer-list">
+          <li>Customer Care: <strong>9155014226</strong></li>
+          <li>Dispatch Desk: <strong>+91 8709167077</strong></li>
+          <li>Email: <strong>Babatransport017@gmail.com</strong></li>
+          <li>Standard Freight: <strong>₹7/kg</strong> (Patna to across Bihar)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <div class="footer-bottom-legal">
+        <span>© <span id="footer-year">2026</span> South Bihar Logistics. All Rights Reserved.</span>
+        <span class="footer-sep">•</span>
+        <span>Goods booked at owner's risk unless insured.</span>
+      </div>
+      <div class="footer-admin-wrap">
+        <button type="button" id="admin-login-trigger" class="footer-admin-btn" aria-expanded="false" aria-controls="admin-drawer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span>Admin Login</span>
+          <small id="admin-status-badge" class="footer-admin-badge">Owner Portal</small>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Printable Confirmation Copy Modal (Docket & Tax Invoice) -->
+  <div id="docket-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="docket-modal-title">
+    <div class="modal-sheet docket-sheet">
+      <div class="modal-toolbar no-print">
+        <div class="doc-switch-tabs">
+          <button type="button" id="tab-docket-copy" class="doc-tab active">Confirmation Docket Copy</button>
+          <button type="button" id="tab-invoice-copy" class="doc-tab">Consignment Note / Tax Bill</button>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" id="print-doc-btn" class="btn btn-primary btn-sm">
+            Print / Save PDF
+          </button>
+          <button type="button" id="close-docket-modal" class="btn btn-outline-dark btn-sm">Close</button>
+        </div>
+      </div>
+
+      <div id="docket-modal-title" class="sr-only">Shipment Confirmation Document</div>
+      <div id="printable-document-area" class="printable-document-area"></div>
+    </div>
+  </div>
+
+  <!-- Owner Admin Login & Portal Modal (Opened from Footer Right) -->
+  <div id="admin-modal" class="modal-backdrop admin-modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-label="Owner Admin Panel">
+    <section id="admin-drawer" class="admin-drawer" aria-label="Owner Admin Panel">
+      <header class="admin-drawer-head">
+        <div>
+          <span class="admin-kicker">SOUTH BIHAR LOGISTICS • OWNER PORTAL</span>
+          <h3>Monthly Bookings &amp; Pickup Desk</h3>
+        </div>
+        <div class="admin-head-actions">
+          <button type="button" id="admin-lock-btn" class="btn btn-xs btn-outline-light hidden">Lock</button>
+          <button type="button" id="admin-close-btn" class="admin-close-x" aria-label="Close Admin Panel">✕</button>
+        </div>
+      </header>
+
+      <!-- Admin PIN Gate -->
+      <div id="admin-pin-view" class="admin-pin-view">
+        <div class="pin-card">
+          <div class="pin-icon">🔐</div>
+          <h4>Owner Authentication</h4>
+          <p>Enter your Owner Admin PIN to view monthly customer bookings, export reports, and enter pickup details (Actual Weight, LR No., Vehicle No.).</p>
+          <form id="admin-pin-form" class="pin-form">
+            <input id="admin-pin-input" type="password" placeholder="Enter Owner PIN (e.g. SBL2026)" required />
+            <button type="submit" class="btn btn-accent">Unlock Panel</button>
+          </form>
+          <div class="pin-hint">
+            <span>Demo Owner PIN: <code>SBL2026</code></span>
+            <button type="button" id="admin-demo-unlock" class="link-btn">Use Demo PIN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Workspace -->
+      <div id="admin-workspace-view" class="admin-workspace hidden">
+        <div class="admin-controls-bar">
+          <div class="control-group">
+            <label for="admin-month-select">Month</label>
+            <select id="admin-month-select"></select>
+          </div>
+          <div class="control-group">
+            <label for="admin-status-filter">Status</label>
+            <select id="admin-status-filter">
+              <option value="ALL">All Statuses</option>
+              <option value="PENDING_PICKUP">Pending Pickup</option>
+              <option value="Picked Up">Picked Up</option>
+              <option value="In Transit">In Transit</option>
+              <option value="Out for Delivery">Out for Delivery</option>
+              <option value="Delivered">Delivered</option>
+            </select>
+          </div>
+          <div class="control-group grow">
+            <label for="admin-search-input">Search Customer / Docket</label>
+            <input id="admin-search-input" type="text" placeholder="Docket, customer, phone, hub..." />
+          </div>
+          <div class="control-actions">
+            <button type="button" id="admin-export-csv" class="btn btn-sm btn-secondary">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="admin-kpi-grid" id="admin-kpi-grid"></div>
+
+        <!-- Pickup Edit Subpanel -->
+        <div id="admin-pickup-editor" class="pickup-editor hidden"></div>
+
+        <!-- Monthly Bookings Table -->
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Docket &amp; Date</th>
+                <th>Customer (Consignor)</th>
+                <th>Consignee &amp; Hub</th>
+                <th>Goods (L×B×H) &amp; Wt</th>
+                <th>Pickup / LR / Vehicle</th>
+                <th>Bill Total</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-bookings-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
