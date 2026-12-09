@@ -144,6 +144,8 @@
     ratePerKg = COMPANY.ratePerKg,
     includeLoading = true,
     includeUnloading = true,
+    loadingPersons = null,
+    unloadingPersons = null,
     includeOda = false,
     loadingCharge = COMPANY.loadingCharge,
     unloadingCharge = COMPANY.unloadingCharge,
@@ -159,8 +161,10 @@
     const billableWeight = roundMoney(Math.max(baseWeight, volWt));
     const rate = Number(ratePerKg) > 0 ? Number(ratePerKg) : COMPANY.ratePerKg;
     const freight = roundMoney(billableWeight * rate);
-    const loading = includeLoading ? roundMoney(loadingCharge) : 0;
-    const unloading = includeUnloading ? roundMoney(unloadingCharge) : 0;
+    const lp = includeLoading ? Math.max(1, Math.round(Number(loadingPersons ?? 1))) : 0;
+    const up = includeUnloading ? Math.max(1, Math.round(Number(unloadingPersons ?? 1))) : 0;
+    const loading = roundMoney(lp * loadingCharge);
+    const unloading = roundMoney(up * unloadingCharge);
     const oda = includeOda ? roundMoney(odaCharge) : 0;
     const subTotal = roundMoney(freight + loading + unloading + oda);
 
@@ -185,6 +189,8 @@
       freight,
       loading,
       unloading,
+      loadingPersons: lp,
+      unloadingPersons: up,
       oda,
       subTotal,
       sgst,
@@ -637,6 +643,14 @@
     state.goodsItems = [
       { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', approxWeight: '' }
     ];
+    if ($('opt-loading-persons')) {
+      $('opt-loading-persons').value = '1';
+      $('opt-loading-persons').disabled = false;
+    }
+    if ($('opt-unloading-persons')) {
+      $('opt-unloading-persons').value = '1';
+      $('opt-unloading-persons').disabled = false;
+    }
     renderGoodsItems();
   }
 
@@ -718,6 +732,13 @@
     const volumetricWeight = computeVolumetricWeight(state.goodsItems);
     const includeLoading = $('opt-loading').checked;
     const includeUnloading = $('opt-unloading').checked;
+    const loadInput = $('opt-loading-persons');
+    const unloadInput = $('opt-unloading-persons');
+    if (loadInput) loadInput.disabled = !includeLoading;
+    if (unloadInput) unloadInput.disabled = !includeUnloading;
+    const loadingPersons = includeLoading ? Math.max(1, Math.min(50, Math.round(Number(loadInput?.value || 1)))) : 0;
+    const unloadingPersons = includeUnloading ? Math.max(1, Math.min(50, Math.round(Number(unloadInput?.value || 1)))) : 0;
+
     const includeOda = $('opt-oda').checked;
     const rcmApplicable = Boolean($('opt-rcm')?.checked);
     const consigneeGst = String($('consignee-gst')?.value || '').trim().toUpperCase();
@@ -728,6 +749,8 @@
       volumetricWeight,
       includeLoading,
       includeUnloading,
+      loadingPersons,
+      unloadingPersons,
       includeOda,
       isInterstate,
       rcmApplicable
@@ -738,6 +761,8 @@
     if ($('sum-charge-weight')) $('sum-charge-weight').textContent = `${p.chargeableWeight.toFixed(2)} Kg`;
     $('sum-weight-calc').textContent = p.chargeableWeight.toFixed(2);
     $('sum-freight').textContent = formatINR(p.freight);
+    if ($('sum-loading-meta')) $('sum-loading-meta').textContent = `(${p.loadingPersons} × ₹500)`;
+    if ($('sum-unloading-meta')) $('sum-unloading-meta').textContent = `(${p.unloadingPersons} × ₹500)`;
     $('sum-loading').textContent = formatINR(p.loading);
     $('sum-unloading').textContent = formatINR(p.unloading);
     $('sum-oda').textContent = formatINR(p.oda);
@@ -842,7 +867,7 @@
               ${volWt > 0 ? `<tr><td>Volumetric Wt:</td><td>${volWt.toFixed(2)} Kg</td></tr>` : ''}
               <tr><td>Chargeable Wt:</td><td><strong>${chargeableWt.toFixed(2)} Kg</strong></td></tr>
               <tr><td>Freight (@₹${p.ratePerKg}/kg):</td><td>${formatINR(p.freight)}</td></tr>
-              <tr><td>Load/Unload:</td><td>${formatINR(p.loading + p.unloading)}</td></tr>
+              <tr><td>Load (${p.loadingPersons ?? (b.includeLoading !== false ? 1 : 0)}p) / Unload (${p.unloadingPersons ?? (b.includeUnloading !== false ? 1 : 0)}p):</td><td>${formatINR(p.loading + p.unloading)}</td></tr>
               ${p.oda > 0 ? `<tr><td>ODA Charge:</td><td>${formatINR(p.oda)}</td></tr>` : ''}
               <tr><td>Sub Total:</td><td>${formatINR(p.subTotal)}</td></tr>
               ${taxRowsHtml}
@@ -992,7 +1017,7 @@
           </div>
           <table class="invoice-calc-table">
             <tr><td>Freight Charges</td><td style="text-align:right;">${formatINR(p.freight)}</td></tr>
-            <tr><td>Loading &amp; Unloading Charges</td><td style="text-align:right;">${formatINR(p.loading + p.unloading)}</td></tr>
+            <tr><td>Loading (${p.loadingPersons ?? (b.includeLoading !== false ? 1 : 0)} × ₹500) &amp; Unloading (${p.unloadingPersons ?? (b.includeUnloading !== false ? 1 : 0)} × ₹500)</td><td style="text-align:right;">${formatINR(p.loading + p.unloading)}</td></tr>
             <tr><td>ODA / ODC Charges</td><td style="text-align:right;">${formatINR(p.oda)}</td></tr>
             <tr><td>${taxLabel}</td><td style="text-align:right;">${formatINR(taxTotal)}</td></tr>
             <tr class="total-row"><td>Total Amount (₹)</td><td style="text-align:right;">${formatINR(p.grandTotal)}</td></tr>
@@ -1417,10 +1442,12 @@
             </select>
           </div>
           <div class="field">
-            <label>Additional Charges</label>
-            <div style="display:flex;gap:10px;padding-top:6px;font-size:0.8rem;">
-              <label for="pk-load"><input type="checkbox" id="pk-load" ${b.includeLoading !== false ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> Load ₹500</label>
-              <label for="pk-unload"><input type="checkbox" id="pk-unload" ${b.includeUnloading !== false ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> Unload ₹500</label>
+            <label>Additional Charges (₹500/head)</label>
+            <div style="display:flex;gap:10px;padding-top:6px;font-size:0.8rem;flex-wrap:wrap;align-items:center;">
+              <label for="pk-load"><input type="checkbox" id="pk-load" ${b.includeLoading !== false ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> Load</label>
+              <input id="pk-load-persons" type="number" min="1" max="50" step="1" value="${escapeHtml(b.loadingPersons ?? (b.includeLoading !== false ? 1 : 1))}" style="width:54px;padding:3px 6px;" ${ratesLocked || b.includeLoading === false ? 'disabled' : ''} title="Loading persons" />
+              <label for="pk-unload"><input type="checkbox" id="pk-unload" ${b.includeUnloading !== false ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> Unload</label>
+              <input id="pk-unload-persons" type="number" min="1" max="50" step="1" value="${escapeHtml(b.unloadingPersons ?? (b.includeUnloading !== false ? 1 : 1))}" style="width:54px;padding:3px 6px;" ${ratesLocked || b.includeUnloading === false ? 'disabled' : ''} title="Unloading persons" />
               <label for="pk-oda"><input type="checkbox" id="pk-oda" ${b.includeOda ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> ODA ₹800</label>
             </div>
           </div>
@@ -1466,6 +1493,13 @@
       }
     });
 
+    $('pk-load')?.addEventListener('change', () => {
+      if ($('pk-load-persons') && !ratesLocked) $('pk-load-persons').disabled = !$('pk-load').checked;
+    });
+    $('pk-unload')?.addEventListener('change', () => {
+      if ($('pk-unload-persons') && !ratesLocked) $('pk-unload-persons').disabled = !$('pk-unload').checked;
+    });
+
     $('pk-delete-btn')?.addEventListener('click', () => handleAdminDelete(docketNo));
 
     $('pickup-update-form').addEventListener('submit', async (e) => {
@@ -1473,6 +1507,10 @@
       const actualWeight = Number($('pk-actual-wt').value);
       const ratePerKg = Number($('pk-rate').value);
       const vehicleNo = $('pk-vehicle').value.trim().toUpperCase();
+      const includeLoading = $('pk-load').checked;
+      const includeUnloading = $('pk-unload').checked;
+      const loadingPersons = includeLoading ? Number($('pk-load-persons')?.value || 1) : 0;
+      const unloadingPersons = includeUnloading ? Number($('pk-unload-persons')?.value || 1) : 0;
 
       if (!Number.isFinite(actualWeight) || actualWeight < 0.1 || actualWeight > 50000) {
         showToast('Actual weight must be between 0.1 and 50,000 kg.', true);
@@ -1480,6 +1518,14 @@
       }
       if (!Number.isFinite(ratePerKg) || ratePerKg < 3 || ratePerKg > 30) {
         showToast('Rate per kg must be between ₹3 and ₹30.', true);
+        return;
+      }
+      if (includeLoading && (!Number.isInteger(loadingPersons) || loadingPersons < 1 || loadingPersons > 50)) {
+        showToast('Loading persons must be between 1 and 50.', true);
+        return;
+      }
+      if (includeUnloading && (!Number.isInteger(unloadingPersons) || unloadingPersons < 1 || unloadingPersons > 50)) {
+        showToast('Unloading persons must be between 1 and 50.', true);
         return;
       }
       if (!VALIDATORS.isValidVehicle(vehicleNo)) {
@@ -1499,8 +1545,10 @@
           estDelivery: $('pk-est').value.trim(),
           basis: $('pk-basis').value,
           status: $('pk-status').value,
-          includeLoading: $('pk-load').checked,
-          includeUnloading: $('pk-unload').checked,
+          includeLoading,
+          includeUnloading,
+          loadingPersons,
+          unloadingPersons,
           includeOda: $('pk-oda').checked,
           pickupNotes: $('pk-notes').value.trim()
         });
@@ -1714,6 +1762,10 @@
     ['opt-loading', 'opt-unloading', 'opt-oda', 'opt-rcm', 'consignee-gst'].forEach((id) => {
       $(id)?.addEventListener('change', updateLiveSummary);
     });
+    ['opt-loading-persons', 'opt-unloading-persons'].forEach((id) => {
+      $(id)?.addEventListener('input', updateLiveSummary);
+      $(id)?.addEventListener('change', updateLiveSummary);
+    });
     $('shipper-gst')?.addEventListener('input', () => {
       const gst = $('shipper-gst').value.trim().toUpperCase();
       if ($('opt-rcm')) $('opt-rcm').checked = VALIDATORS.isValidGstin(gst) && gst !== '';
@@ -1781,6 +1833,18 @@
         }
       }
 
+      const includeLoading = $('opt-loading').checked;
+      const includeUnloading = $('opt-unloading').checked;
+      const loadingPersons = includeLoading ? Number($('opt-loading-persons')?.value || 0) : 0;
+      const unloadingPersons = includeUnloading ? Number($('opt-unloading-persons')?.value || 0) : 0;
+
+      if (includeLoading && (!Number.isInteger(loadingPersons) || loadingPersons < 1 || loadingPersons > 50)) {
+        return showToast('Enter a valid number of persons for loading (1–50).', true);
+      }
+      if (includeUnloading && (!Number.isInteger(unloadingPersons) || unloadingPersons < 1 || unloadingPersons > 50)) {
+        return showToast('Enter a valid number of persons for unloading (1–50).', true);
+      }
+
       try {
         const res = await createBooking({
           consignor,
@@ -1788,8 +1852,10 @@
           bookingBranch: $('booking-branch').value,
           basis: $('payment-basis').value,
           paymentTerms: VALIDATORS.stripTags($('payment-terms').value),
-          includeLoading: $('opt-loading').checked,
-          includeUnloading: $('opt-unloading').checked,
+          includeLoading,
+          includeUnloading,
+          loadingPersons,
+          unloadingPersons,
           includeOda: $('opt-oda').checked,
           rcmApplicable: Boolean($('opt-rcm')?.checked),
           items

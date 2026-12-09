@@ -297,25 +297,46 @@
                       <input id="consignee-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" inputmode="numeric" placeholder="10-digit mobile" required />
                     </div>
                     <div class="field">
-                      <label for="consignee-hub">Destination Hub (Bihar) *</label>
+                      <label for="consignee-hub">Delivery Location (All 38 Districts of Bihar) *</label>
                       <select id="consignee-hub" required>
-                        <option value="Saran Hub">Saran Hub (Chhapra)</option>
-                        <option value="Hajipur (Vaishali)">Hajipur (Vaishali)</option>
-                        <option value="Muzaffarpur Hub">Muzaffarpur Hub</option>
-                        <option value="Gaya Hub">Gaya Hub</option>
-                        <option value="Darbhanga Hub">Darbhanga Hub</option>
-                        <option value="Bhagalpur Hub">Bhagalpur Hub</option>
-                        <option value="Begusarai Hub">Begusarai Hub</option>
-                        <option value="Purnia Hub">Purnia Hub</option>
-                        <option value="Nalanda (Bihar Sharif)">Nalanda (Bihar Sharif)</option>
-                        <option value="Ara (Bhojpur)">Ara (Bhojpur)</option>
-                        <option value="Motihari (East Champaran)">Motihari (East Champaran)</option>
-                        <option value="Samastipur Hub">Samastipur Hub</option>
-                        <option value="Siwan Hub">Siwan Hub</option>
-                        <option value="Sasaram (Rohtas)">Sasaram (Rohtas)</option>
-                        <option value="Katihar Hub">Katihar Hub</option>
-                        <option value="Munger Hub">Munger Hub</option>
-                        <option value="Patna-HQ">Patna-HQ (Local)</option>
+                        <option value="Araria">Araria</option>
+                        <option value="Arwal">Arwal</option>
+                        <option value="Aurangabad">Aurangabad</option>
+                        <option value="Banka">Banka</option>
+                        <option value="Begusarai">Begusarai</option>
+                        <option value="Bhagalpur">Bhagalpur</option>
+                        <option value="Bhojpur (HQ: Ara)">Bhojpur (HQ: Ara)</option>
+                        <option value="Buxar">Buxar</option>
+                        <option value="Darbhanga">Darbhanga</option>
+                        <option value="East Champaran (HQ: Motihari)">East Champaran (HQ: Motihari)</option>
+                        <option value="Gaya">Gaya</option>
+                        <option value="Gopalganj">Gopalganj</option>
+                        <option value="Jamui">Jamui</option>
+                        <option value="Jehanabad">Jehanabad</option>
+                        <option value="Kaimur (HQ: Bhabua)">Kaimur (HQ: Bhabua)</option>
+                        <option value="Katihar">Katihar</option>
+                        <option value="Khagaria">Khagaria</option>
+                        <option value="Kishanganj">Kishanganj</option>
+                        <option value="Lakhisarai">Lakhisarai</option>
+                        <option value="Madhepura">Madhepura</option>
+                        <option value="Madhubani">Madhubani</option>
+                        <option value="Munger">Munger</option>
+                        <option value="Muzaffarpur">Muzaffarpur</option>
+                        <option value="Nalanda (HQ: Bihar Sharif)">Nalanda (HQ: Bihar Sharif)</option>
+                        <option value="Nawada">Nawada</option>
+                        <option value="Patna" selected>Patna</option>
+                        <option value="Purnea">Purnea</option>
+                        <option value="Rohtas (HQ: Sasaram)">Rohtas (HQ: Sasaram)</option>
+                        <option value="Saharsa">Saharsa</option>
+                        <option value="Samastipur">Samastipur</option>
+                        <option value="Saran (HQ: Chhapra)">Saran (HQ: Chhapra)</option>
+                        <option value="Sheikhpura">Sheikhpura</option>
+                        <option value="Sheohar">Sheohar</option>
+                        <option value="Sitamarhi">Sitamarhi</option>
+                        <option value="Siwan">Siwan</option>
+                        <option value="Supaul">Supaul</option>
+                        <option value="Vaishali (HQ: Hajipur)">Vaishali (HQ: Hajipur)</option>
+                        <option value="West Champaran (HQ: Bettiah)">West Champaran (HQ: Bettiah)</option>
                       </select>
                     </div>
                   </div>
@@ -361,20 +382,28 @@
               </div>
 
               <div class="options-grid">
-                <label class="check-card">
+                <div class="check-card">
                   <input type="checkbox" id="opt-loading" checked />
-                  <div>
-                    <strong>Origin Loading Charge</strong>
-                    <span>₹500 (Patna / Origin Side)</span>
+                  <div class="check-card-body">
+                    <label for="opt-loading" class="check-card-title">Origin Loading Charge</label>
+                    <span>₹500 per head (Patna / Origin Side)</span>
+                    <div class="person-qty-row">
+                      <label for="opt-loading-persons">Persons required:</label>
+                      <input id="opt-loading-persons" type="number" min="1" max="50" step="1" value="1" />
+                    </div>
                   </div>
-                </label>
-                <label class="check-card">
+                </div>
+                <div class="check-card">
                   <input type="checkbox" id="opt-unloading" checked />
-                  <div>
-                    <strong>Destination Unloading Charge</strong>
-                    <span>₹500 (Delivery Side)</span>
+                  <div class="check-card-body">
+                    <label for="opt-unloading" class="check-card-title">Destination Unloading Charge</label>
+                    <span>₹500 per head (Delivery Side)</span>
+                    <div class="person-qty-row">
+                      <label for="opt-unloading-persons">Persons required:</label>
+                      <input id="opt-unloading-persons" type="number" min="1" max="50" step="1" value="1" />
+                    </div>
                   </div>
-                </label>
+                </div>
                 <label class="check-card">
                   <input type="checkbox" id="opt-oda" />
                   <div>
@@ -438,11 +467,11 @@
                   <strong id="sum-freight">₹0.00</strong>
                 </div>
                 <div class="sum-row">
-                  <span>Loading Charge</span>
+                  <span>Loading <small id="sum-loading-meta">(1 × ₹500)</small></span>
                   <strong id="sum-loading">₹500.00</strong>
                 </div>
                 <div class="sum-row">
-                  <span>Unloading Charge</span>
+                  <span>Unloading <small id="sum-unloading-meta">(1 × ₹500)</small></span>
                   <strong id="sum-unloading">₹500.00</strong>
                 </div>
                 <div class="sum-row">

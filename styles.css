@@ -883,20 +883,59 @@ code {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.check-card:has(input:checked) {
+.check-card:has(input[type="checkbox"]:checked) {
   border-color: var(--navy-700);
   background: var(--navy-50);
 }
 
-.check-card input {
+.check-card input[type="checkbox"] {
   margin-top: 3px;
   accent-color: var(--navy-800);
 }
 
-.check-card strong {
+.check-card strong,
+.check-card-title {
   display: block;
   font-size: 0.85rem;
+  font-weight: 700;
   color: var(--slate-900);
+  cursor: pointer;
+}
+
+.check-card-body {
+  flex: 1;
+}
+
+.person-qty-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--slate-300);
+}
+
+.person-qty-row label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--slate-700);
+  margin: 0;
+}
+
+.person-qty-row input[type="number"] {
+  width: 72px;
+  border: 1.5px solid var(--slate-300);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  background: #fff;
+  color: var(--slate-900);
+}
+
+.person-qty-row input[type="number"]:disabled {
+  background: var(--slate-100);
+  color: var(--slate-400);
 }
 
 .check-card span {
