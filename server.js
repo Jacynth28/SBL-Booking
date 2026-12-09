@@ -193,6 +193,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, data);
     }
 
+    if (pathname === '/api/admin/delete' && req.method === 'POST') {
+      const body = await readBody(req);
+      const token = String(req.headers['x-admin-token'] || body.sessionToken || '').trim();
+      const data = await callSupabaseRpc('sbl_admin_delete_booking', {
+        p_session_token: token,
+        p_docket_no: String(body.docketNo || '').trim().toUpperCase(),
+        p_reason: String(body.reason || 'Duplicate entry').trim()
+      });
+      return sendJson(res, 200, data);
+    }
+
     if (pathname === '/api/bookings/track-verified' && req.method === 'POST') {
       const body = await readBody(req);
       const data = await callSupabaseRpc('sbl_track_docket_verified', {

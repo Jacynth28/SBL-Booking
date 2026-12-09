@@ -545,6 +545,22 @@
     }
   }
 
+  async function deleteAdminBooking(docketNo, reason = 'Duplicate entry') {
+    try {
+      return await apiRequest('/api/admin/delete', {
+        method: 'POST',
+        body: JSON.stringify({ sessionToken: state.adminToken, docketNo, reason })
+      });
+    } catch (err) {
+      if (!isServerUnavailable(err)) throw err;
+      return await supabaseRpc('sbl_admin_delete_booking', {
+        p_session_token: state.adminToken,
+        p_docket_no: docketNo.trim().toUpperCase(),
+        p_reason: reason
+      });
+    }
+  }
+
   // =========================================================
   // Auth & Profile Rendering
   // =========================================================
@@ -1283,6 +1299,7 @@
               <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">Pickup / Edit</button>
               <button type="button" class="btn btn-xs btn-secondary js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="docket">Docket</button>
               <button type="button" class="btn btn-xs btn-outline-dark js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="invoice">Tax Bill</button>
+              ${b.status !== 'Delivered' ? `<button type="button" class="btn btn-xs btn-danger-outline js-admin-delete" data-docket="${escapeHtml(b.docketNo)}">Delete</button>` : ''}
             </div>
           </td>
         </tr>
@@ -1299,6 +1316,29 @@
         if (found) openDocumentModal(found, btn.dataset.mode);
       });
     });
+    tbody.querySelectorAll('.js-admin-delete').forEach((btn) => {
+      btn.addEventListener('click', () => handleAdminDelete(btn.dataset.docket));
+    });
+  }
+
+  async function handleAdminDelete(docketNo) {
+    const confirmed = window.confirm(
+      `Permanently delete booking ${docketNo} (duplicate entry)?\n\nThis removes the booking from the list while preserving an audit record.`
+    );
+    if (!confirmed) return;
+    try {
+      await deleteAdminBooking(docketNo, 'Duplicate entry');
+      if (state.editingDocket === docketNo) {
+        state.editingDocket = null;
+        $('admin-pickup-editor').classList.add('hidden');
+        $('admin-pickup-editor').innerHTML = '';
+      }
+      showToast(`Deleted duplicate booking ${docketNo}.`);
+      await loadAdminBookings();
+      refreshCustomerBookings();
+    } catch (err) {
+      showToast(err.message, true);
+    }
   }
 
   function openPickupEditor(docketNo) {
@@ -1395,6 +1435,7 @@
             <label for="pk-void-reason" class="sr-only">Void Reason</label>
             <input id="pk-void-reason" type="text" maxlength="120" placeholder="Void reason (min 5 chars)" style="border:1px solid #fca5a5;border-radius:8px;padding:6px 10px;font-size:0.82rem;" />
             <button type="button" id="pk-void-btn" class="btn btn-xs btn-outline-dark" style="border-color:#dc2626;color:#991b1b;">Void Booking</button>
+            <button type="button" id="pk-delete-btn" class="btn btn-xs btn-danger-outline">Delete Duplicate</button>
           </div>` : '<div></div>'}
           <button type="submit" class="btn btn-sm btn-primary">Save Pickup Details &amp; Recalculate Bill</button>
         </div>
@@ -1424,6 +1465,8 @@
         showToast(err.message, true);
       }
     });
+
+    $('pk-delete-btn')?.addEventListener('click', () => handleAdminDelete(docketNo));
 
     $('pickup-update-form').addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -161,6 +161,16 @@ code {
   background: var(--slate-100);
 }
 
+.btn-danger-outline {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+.btn-danger-outline:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
 .link-btn {
   background: none;
   border: none;
