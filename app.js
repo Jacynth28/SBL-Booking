@@ -611,6 +611,19 @@
     updateLiveSummary();
   }
 
+  function resetBookingForm() {
+    const form = $('booking-form');
+    if (form) form.reset();
+    ['shipper-name', 'shipper-phone', 'shipper-gst', 'shipper-address',
+     'consignee-name', 'consignee-phone', 'consignee-gst', 'consignee-address'].forEach((id) => {
+      if ($(id)) $(id).value = '';
+    });
+    state.goodsItems = [
+      { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', approxWeight: '' }
+    ];
+    renderGoodsItems();
+  }
+
   // =========================================================
   // Goods Items & Live Summary Calculation
   // =========================================================
@@ -1741,6 +1754,7 @@
 
         showToast(`Booking confirmed! Docket No: ${res.booking.docketNo}`);
         openDocumentModal(res.booking, 'docket');
+        resetBookingForm();
         refreshCustomerBookings();
         if (state.adminToken) loadAdminBookings();
       } catch (err) {
