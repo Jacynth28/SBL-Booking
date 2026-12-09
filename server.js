@@ -5,10 +5,10 @@ const path = require('path');
 const PORT = process.env.PORT || 3456;
 const ROOT_DIR = __dirname;
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vqqzlmuerqqmksjsuage.supabase.co';
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://umvfqspksfdnnlxnfwry.supabase.co';
 const SUPABASE_KEY =
   process.env.SUPABASE_KEY ||
-  'sb_publishable_uIF0R4icCiqXVVerREjYvg_O9yd0Fkt';
+  'sb_publishable_1ngxqlejXPvxPQMafg9oUQ_59550exs';
 
 const COMPANY = {
   name: 'South Bihar Logistics',

@@ -1,0 +1,299 @@
+{
+  "nextInvoiceSeq": 255,
+  "nextDocketSeq": 5,
+  "users": [
+    {
+      "id": "usr_demo_abc",
+      "name": "M/s. ABC Traders",
+      "email": "abc.traders@example.com",
+      "phone": "9876543210",
+      "address": "123, Main Road, Exhibition Road, Patna, Bihar - 800001",
+      "gstNo": "10ABCDE1234F1Z5",
+      "city": "Patna",
+      "passwordHash": "c6159a9db89cb18a:0efbfa2b00136901ae5db6083255d50a8ef3df88bde40829f1a2a9162fd20189",
+      "createdAt": "2026-12-01T09:15:00.000Z"
+    },
+    {
+      "id": "usr_demo_patna",
+      "name": "Magadh Medicos Pvt. Ltd.",
+      "email": "dispatch@magadhmedicos.in",
+      "phone": "9431022890",
+      "address": "Plot 18, Patliputra Industrial Area, Patna, Bihar - 800013",
+      "gstNo": "10AABCM8421K1Z2",
+      "city": "Patna",
+      "passwordHash": "485192d4e5bc2ae1:5d3f05b9c3d01c85204d8243b38894cb34b7c81daf8a9966dc6cd4746a0f42c9",
+      "createdAt": "2026-12-02T11:30:00.000Z"
+    },
+    {
+      "id": "usr_872527cb2269",
+      "name": "Testing Ravi",
+      "email": "test@gmail.com",
+      "phone": "9876543201",
+      "address": "boring road, children park gate no 2, gautam budh marg patna 800001",
+      "gstNo": "",
+      "city": "Patna",
+      "passwordHash": "1813a34e22493944:ccb87c63f994224b8e5d00850164a004e807f72ba11e2fa62d9a550d40947936",
+      "createdAt": "2026-12-07T06:16:08.183Z"
+    }
+  ],
+  "bookings": [
+    {
+      "docketNo": "SBL2026120001",
+      "invoiceNo": "000251",
+      "userId": "usr_demo_abc",
+      "createdAt": "2026-12-03T07:27:00.000Z",
+      "bookingMonth": "2026-12",
+      "consignor": {
+        "name": "M/s. ABC Traders",
+        "address": "123, Main Road, Exhibition Road, Patna, Bihar - 800001",
+        "phone": "9876543210",
+        "gstNo": "10ABCDE1234F1Z5"
+      },
+      "consignee": {
+        "name": "M/s. Saran Pharma & Surgicals",
+        "address": "Station Road, Chapra, Saran, Bihar - 841301",
+        "phone": "9812345678",
+        "gstNo": "10XYZIN5678K1Z9",
+        "destinationHub": "Saran Hub"
+      },
+      "items": [
+        {
+          "sr": 1,
+          "article": "Medical Goods",
+          "qty": 10,
+          "unit": "Boxes",
+          "length": 45,
+          "breadth": 35,
+          "height": 30,
+          "approxWeight": 700
+        }
+      ],
+      "approxWeight": 700,
+      "actualWeight": 700,
+      "includeLoading": true,
+      "includeUnloading": true,
+      "includeOda": false,
+      "basis": "To Pay",
+      "risk": "Owner Risk",
+      "paymentTerms": "RTGS/NEFT/Cash as per agreement",
+      "bookingBranch": "Patna-HQ",
+      "deliveryBranch": "Saran Hub",
+      "estDelivery": "1 Day",
+      "lrNo": "SBL/2026/071",
+      "vehicleNo": "BR01GC4280",
+      "mode": "Surface Express",
+      "driverName": "Santosh Yadav",
+      "pickupNotes": "Sealed & verified at Patna-HQ pickup bay.",
+      "pickedUpAt": "2026-12-03T10:15:00.000Z",
+      "status": "In Transit",
+      "pricing": {
+        "billableWeight": 700,
+        "ratePerKg": 7,
+        "freight": 4900,
+        "loading": 500,
+        "unloading": 500,
+        "oda": 0,
+        "subTotal": 5900,
+        "sgst": 147.5,
+        "cgst": 147.5,
+        "grandTotal": 6195
+      }
+    },
+    {
+      "docketNo": "SBL2026120002",
+      "invoiceNo": "000252",
+      "userId": "usr_demo_patna",
+      "createdAt": "2026-12-05T09:40:00.000Z",
+      "bookingMonth": "2026-12",
+      "consignor": {
+        "name": "Magadh Medicos Pvt. Ltd.",
+        "address": "Plot 18, Patliputra Industrial Area, Patna, Bihar - 800013",
+        "phone": "9431022890",
+        "gstNo": "10AABCM8421K1Z2"
+      },
+      "consignee": {
+        "name": "Mithila Diagnostic Centre",
+        "address": "Laheriasarai Tower Chowk, Darbhanga, Bihar - 846001",
+        "phone": "9934511209",
+        "gstNo": "",
+        "destinationHub": "Darbhanga Hub"
+      },
+      "items": [
+        {
+          "sr": 1,
+          "article": "Diagnostic Kits & Lab Reagents",
+          "qty": 6,
+          "unit": "Cartons",
+          "length": 60,
+          "breadth": 40,
+          "height": 40,
+          "approxWeight": 180
+        },
+        {
+          "sr": 2,
+          "article": "Plastic Sample Containers",
+          "qty": 4,
+          "unit": "Bags",
+          "length": 50,
+          "breadth": 45,
+          "height": 35,
+          "approxWeight": 70
+        }
+      ],
+      "approxWeight": 250,
+      "actualWeight": null,
+      "includeLoading": true,
+      "includeUnloading": true,
+      "includeOda": true,
+      "basis": "Paid",
+      "risk": "Owner Risk",
+      "paymentTerms": "Online / UPI / NEFT",
+      "bookingBranch": "Patna-HQ",
+      "deliveryBranch": "Darbhanga Hub",
+      "estDelivery": "1-2 Days",
+      "lrNo": "",
+      "vehicleNo": "",
+      "mode": "Pending Assignment",
+      "driverName": "",
+      "pickupNotes": "",
+      "pickedUpAt": null,
+      "status": "BOOKED & READY FOR DISPATCH AT PATNA",
+      "pricing": {
+        "billableWeight": 250,
+        "ratePerKg": 7,
+        "freight": 1750,
+        "loading": 500,
+        "unloading": 500,
+        "oda": 800,
+        "subTotal": 3550,
+        "sgst": 88.75,
+        "cgst": 88.75,
+        "grandTotal": 3727.5
+      }
+    },
+    {
+      "docketNo": "SBL2026110003",
+      "invoiceNo": "000253",
+      "userId": "usr_demo_abc",
+      "createdAt": "2026-11-18T08:10:00.000Z",
+      "bookingMonth": "2026-11",
+      "consignor": {
+        "name": "M/s. ABC Traders",
+        "address": "123, Main Road, Exhibition Road, Patna, Bihar - 800001",
+        "phone": "9876543210",
+        "gstNo": "10ABCDE1234F1Z5"
+      },
+      "consignee": {
+        "name": "Koshi Agro Hardware",
+        "address": "NH-31, Zero Mile, Begusarai, Bihar - 851101",
+        "phone": "9709812345",
+        "gstNo": "10KSHAG9182R1Z1",
+        "destinationHub": "Begusarai Hub"
+      },
+      "items": [
+        {
+          "sr": 1,
+          "article": "Plastic Granules",
+          "qty": 10,
+          "unit": "Bags",
+          "length": 75,
+          "breadth": 50,
+          "height": 25,
+          "approxWeight": 500
+        }
+      ],
+      "approxWeight": 500,
+      "actualWeight": 520,
+      "includeLoading": true,
+      "includeUnloading": true,
+      "includeOda": false,
+      "basis": "To Pay",
+      "risk": "Owner Risk",
+      "paymentTerms": "RTGS/NEFT/Cash as per agreement",
+      "bookingBranch": "Patna-HQ",
+      "deliveryBranch": "Begusarai Hub",
+      "estDelivery": "1 Day",
+      "lrNo": "SBL/2026/068",
+      "vehicleNo": "BR06PB8842",
+      "mode": "Full Truck Load (FTL)",
+      "driverName": "Ramesh Kumar",
+      "pickupNotes": "Delivered and POD signed.",
+      "pickedUpAt": "2026-11-18T11:00:00.000Z",
+      "status": "Delivered",
+      "pricing": {
+        "billableWeight": 520,
+        "ratePerKg": 7,
+        "freight": 3640,
+        "loading": 500,
+        "unloading": 500,
+        "oda": 0,
+        "subTotal": 4640,
+        "sgst": 116,
+        "cgst": 116,
+        "grandTotal": 4872
+      }
+    },
+    {
+      "docketNo": "SBL2026120004",
+      "invoiceNo": "000254",
+      "userId": "usr_872527cb2269",
+      "createdAt": "2026-12-07T06:22:35.579Z",
+      "bookingMonth": "2026-12",
+      "consignor": {
+        "name": "Testing Ravi",
+        "address": "boring road, children park gate no 2, gautam budh marg patna 800001",
+        "phone": "9876543201",
+        "gstNo": ""
+      },
+      "consignee": {
+        "name": "Testing  Kumar",
+        "address": "Near Purina railway station, Akhbarpur road, Gali No - 3 Purnia 854305",
+        "phone": "9876541230",
+        "gstNo": "",
+        "destinationHub": "Purnia Hub"
+      },
+      "items": [
+        {
+          "sr": 1,
+          "article": "Medicines",
+          "qty": 100,
+          "unit": "Cartons",
+          "length": 28,
+          "breadth": 12,
+          "height": 14,
+          "approxWeight": 1500
+        }
+      ],
+      "approxWeight": 1500,
+      "actualWeight": null,
+      "includeLoading": true,
+      "includeUnloading": false,
+      "includeOda": true,
+      "basis": "To Pay",
+      "risk": "Owner Risk",
+      "paymentTerms": "RTGS/NEFT/Cash as per agreement",
+      "bookingBranch": "Patna-HQ",
+      "deliveryBranch": "Purnia Hub",
+      "estDelivery": "2 Days",
+      "lrNo": "",
+      "vehicleNo": "",
+      "mode": "Pending Pickup Assignment",
+      "driverName": "",
+      "pickupNotes": "",
+      "pickedUpAt": null,
+      "status": "BOOKED & READY FOR DISPATCH AT PATNA",
+      "pricing": {
+        "billableWeight": 1500,
+        "ratePerKg": 7,
+        "freight": 10500,
+        "loading": 500,
+        "unloading": 0,
+        "oda": 800,
+        "subTotal": 11800,
+        "sgst": 295,
+        "cgst": 295,
+        "grandTotal": 12390
+      }
+    }
+  ]
+}

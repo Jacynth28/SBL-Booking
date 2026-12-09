@@ -21,8 +21,8 @@
   };
 
   const SUPABASE_CONFIG = {
-    url: 'https://vqqzlmuerqqmksjsuage.supabase.co',
-    publishableKey: 'sb_publishable_uIF0R4icCiqXVVerREjYvg_O9yd0Fkt'
+    url: 'https://umvfqspksfdnnlxnfwry.supabase.co',
+    publishableKey: 'sb_publishable_1ngxqlejXPvxPQMafg9oUQ_59550exs'
   };
 
   const STORAGE_KEYS = {
@@ -41,7 +41,7 @@
     activeDocBooking: null,
     activeDocMode: 'docket',
     editingDocket: null,
-    useServer: window.location.protocol.startsWith('http')
+    useServer: ['localhost', '127.0.0.1'].includes(window.location.hostname)
   };
 
   // =========================================================
