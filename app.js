@@ -16,8 +16,7 @@
     loadingCharge: 500,
     unloadingCharge: 500,
     odaCharge: 800,
-    gstRate: 0.05,
-    adminPin: 'SBL2026'
+    gstRate: 0.05
   };
 
   const SUPABASE_CONFIG = {
@@ -27,12 +26,22 @@
 
   const STORAGE_KEYS = {
     USER: 'sbl_current_user_v1',
-    ADMIN_PIN: 'sbl_admin_pin_v1'
+    USER_TOKEN: 'sbl_user_token_v2',
+    ADMIN_TOKEN: 'sbl_admin_token_v2'
   };
+
+  const STATUS_ORDER = [
+    'BOOKED & READY FOR DISPATCH AT PATNA',
+    'Picked Up',
+    'In Transit',
+    'Out for Delivery',
+    'Delivered'
+  ];
 
   const state = {
     currentUser: null,
-    adminPin: null,
+    userToken: null,
+    adminToken: null,
     adminBookings: [],
     customerBookings: [],
     goodsItems: [
@@ -116,35 +125,79 @@
     }, 4200);
   }
 
+  function computeVolumetricWeight(items = []) {
+    return roundMoney(
+      (items || []).reduce((sum, it) => {
+        const q = Math.max(0, Number(it.qty || 0));
+        const l = Math.max(0, Number(it.length || 0));
+        const b = Math.max(0, Number(it.breadth || 0));
+        const h = Math.max(0, Number(it.height || 0));
+        return sum + roundMoney((q * l * b * h) / 5000);
+      }, 0)
+    );
+  }
+
   function computePricing({
     approxWeight = 0,
     actualWeight = null,
+    volumetricWeight = 0,
     ratePerKg = COMPANY.ratePerKg,
     includeLoading = true,
     includeUnloading = true,
     includeOda = false,
     loadingCharge = COMPANY.loadingCharge,
     unloadingCharge = COMPANY.unloadingCharge,
-    odaCharge = COMPANY.odaCharge
+    odaCharge = COMPANY.odaCharge,
+    isInterstate = false,
+    rcmApplicable = false
   }) {
-    const billableWeight =
+    const baseWeight =
       actualWeight !== null && actualWeight !== '' && Number(actualWeight) > 0
         ? Number(actualWeight)
         : Number(approxWeight || 0);
+    const volWt = roundMoney(Math.max(0, Number(volumetricWeight || 0)));
+    const billableWeight = roundMoney(Math.max(baseWeight, volWt));
     const rate = Number(ratePerKg) > 0 ? Number(ratePerKg) : COMPANY.ratePerKg;
     const freight = roundMoney(billableWeight * rate);
     const loading = includeLoading ? roundMoney(loadingCharge) : 0;
     const unloading = includeUnloading ? roundMoney(unloadingCharge) : 0;
     const oda = includeOda ? roundMoney(odaCharge) : 0;
     const subTotal = roundMoney(freight + loading + unloading + oda);
-    const sgst = roundMoney(subTotal * (COMPANY.gstRate / 2));
-    const cgst = roundMoney(subTotal * (COMPANY.gstRate / 2));
-    const grandTotal = roundMoney(subTotal + sgst + cgst);
-    return { billableWeight, ratePerKg: rate, freight, loading, unloading, oda, subTotal, sgst, cgst, grandTotal };
+
+    // Single-step 5% GST calculation; SGST rounded down to paisa, CGST gets remainder
+    const totalGst = roundMoney(subTotal * COMPANY.gstRate);
+    let sgst = 0;
+    let cgst = 0;
+    let igst = 0;
+    if (isInterstate) {
+      igst = totalGst;
+    } else {
+      sgst = Math.floor(totalGst * 50) / 100;
+      cgst = roundMoney(totalGst - sgst);
+    }
+    const grandTotal = roundMoney(subTotal + totalGst);
+
+    return {
+      billableWeight,
+      volumetricWeight: volWt,
+      chargeableWeight: billableWeight,
+      ratePerKg: rate,
+      freight,
+      loading,
+      unloading,
+      oda,
+      subTotal,
+      sgst,
+      cgst,
+      igst,
+      isInterstate: Boolean(isInterstate),
+      rcmApplicable: Boolean(rcmApplicable),
+      grandTotal
+    };
   }
 
   function numberToWords(num) {
-    const n = Math.round(Number(num || 0));
+    const n = Math.floor(Math.abs(Number(num || 0)));
     if (n === 0) return 'Zero';
     const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
       'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
@@ -173,8 +226,67 @@
     return parts.join(' ').trim();
   }
 
+  function amountToWordsINR(amount) {
+    const fixed = roundMoney(Math.max(0, Number(amount || 0))).toFixed(2);
+    const [rupeesStr, paiseStr] = fixed.split('.');
+    const rupees = Number(rupeesStr);
+    const paise = Number(paiseStr);
+    if (paise > 0) {
+      return `Rupees ${numberToWords(rupees)} and ${numberToWords(paise)} Paise Only`;
+    }
+    return `Rupees ${numberToWords(rupees)} Only`;
+  }
+
+  function weightToWords(weight) {
+    const fixed = roundMoney(Math.max(0, Number(weight || 0))).toFixed(2).replace(/\.?0+$/, '');
+    const [wholeStr, decStr] = fixed.split('.');
+    const wholeWords = numberToWords(Number(wholeStr || 0));
+    if (!decStr) {
+      return `${wholeWords} Kilograms Only`;
+    }
+    const digitWords = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+    const decWords = decStr.split('').map((d) => digitWords[Number(d)]).join(' ');
+    return `${wholeWords} Point ${decWords} Kilograms Only`;
+  }
+
+  const VALIDATORS = {
+    stripTags(v) {
+      return String(v ?? '').replace(/<[^>]*>/g, '').trim();
+    },
+    isValidName(v) {
+      const s = this.stripTags(v);
+      return s.length >= 2 && s.length <= 60 && /^[A-Za-z][A-Za-z0-9 .,&'()/-]{1,59}$/.test(s) && /[A-Za-z].*[A-Za-z]/.test(s);
+    },
+    isValidPhone(v) {
+      return /^[6-9][0-9]{9}$/.test(String(v ?? '').trim());
+    },
+    isValidEmail(v) {
+      const s = String(v ?? '').trim().toLowerCase();
+      const [local] = s.split('@');
+      return Boolean(
+        local &&
+        local.length <= 64 &&
+        !s.includes('..') &&
+        /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,}$/.test(s)
+      );
+    },
+    isValidGstin(v) {
+      const s = String(v ?? '').trim().toUpperCase();
+      return s === '' || /^(0[1-9]|[12][0-9]|3[0-8])[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(s);
+    },
+    isValidAddress(v) {
+      const s = this.stripTags(v);
+      return s.length >= 10 && s.length <= 200 && /[A-Za-z]/.test(s);
+    },
+    isValidVehicle(v) {
+      const s = String(v ?? '').trim().toUpperCase();
+      return s === '' || /^[A-Z]{2}[0-9]{2}[A-Z]{1,3}[0-9]{4}$/.test(s);
+    }
+  };
+
   function getStatusBadgeClass(status) {
     const s = String(status || '').toLowerCase();
+    if (s.includes('void')) return 'status-voided';
     if (s.includes('delivered')) return 'status-delivered';
     if (s.includes('transit') || s.includes('out for delivery')) return 'status-transit';
     if (s.includes('picked')) return 'status-picked';
@@ -217,7 +329,7 @@
   // =========================================================
   function cleanSupabaseErrorMessage(message) {
     const raw = String(message || 'Request failed');
-    return raw.replace(/^(VALIDATION|CONFLICT|UNAUTHORIZED|NOT_FOUND):\s*/i, '').trim();
+    return raw.replace(/^(VALIDATION|CONFLICT|UNAUTHORIZED|NOT_FOUND|RATE_LIMIT):\s*/i, '').trim();
   }
 
   async function supabaseRpc(fnName, params = {}) {
@@ -291,21 +403,23 @@
   }
 
   async function createBooking(payload) {
+    const body = { ...payload, sessionToken: state.userToken };
     try {
-      return await apiRequest('/api/bookings', { method: 'POST', body: JSON.stringify(payload) });
+      return await apiRequest('/api/bookings', { method: 'POST', body: JSON.stringify(body) });
     } catch (err) {
       if (!isServerUnavailable(err)) throw err;
-      return await supabaseRpc('sbl_create_booking', { p_payload: payload });
+      return await supabaseRpc('sbl_create_booking', { p_payload: body });
     }
   }
 
-  async function fetchUserBookings(userId) {
+  async function fetchUserBookings(sessionToken) {
+    if (!sessionToken) return [];
     try {
-      const data = await apiRequest(`/api/bookings?userId=${encodeURIComponent(userId)}`);
+      const data = await apiRequest(`/api/bookings?userToken=${encodeURIComponent(sessionToken)}`);
       return data.bookings || [];
     } catch (err) {
       if (!isServerUnavailable(err)) throw err;
-      const data = await supabaseRpc('sbl_get_user_bookings', { p_user_id: userId });
+      const data = await supabaseRpc('sbl_get_user_bookings', { p_session_token: sessionToken });
       return data.bookings || [];
     }
   }
@@ -313,10 +427,35 @@
   async function fetchDocket(docketNo) {
     try {
       const data = await apiRequest(`/api/bookings?docket=${encodeURIComponent(docketNo)}`);
-      return data.booking;
+      return data.summary || data.booking;
     } catch (err) {
       if (!isServerUnavailable(err)) throw err;
       const data = await supabaseRpc('sbl_track_docket', { p_docket_no: docketNo.trim().toUpperCase() });
+      return data.summary || data.booking;
+    }
+  }
+
+  async function fetchDocketVerified(docketNo, phoneLast4 = '') {
+    const payload = {
+      docketNo: docketNo.trim().toUpperCase(),
+      phoneLast4: String(phoneLast4 || '').trim(),
+      sessionToken: state.userToken || '',
+      adminToken: state.adminToken || ''
+    };
+    try {
+      const data = await apiRequest('/api/bookings/track-verified', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      return data.booking;
+    } catch (err) {
+      if (!isServerUnavailable(err)) throw err;
+      const data = await supabaseRpc('sbl_track_docket_verified', {
+        p_docket_no: payload.docketNo,
+        p_phone_last4: payload.phoneLast4,
+        p_session_token: payload.sessionToken,
+        p_admin_token: payload.adminToken
+      });
       return data.booking;
     }
   }
@@ -330,14 +469,44 @@
     }
   }
 
-  async function fetchAdminBookings(pin, month = 'ALL') {
+  async function logoutAdminSession(sessionToken) {
+    if (!sessionToken) return;
     try {
-      const data = await apiRequest(`/api/bookings?scope=admin&pin=${encodeURIComponent(pin)}&month=${encodeURIComponent(month)}`);
+      await apiRequest('/api/admin/logout', { method: 'POST', body: JSON.stringify({ sessionToken }) });
+    } catch (err) {
+      if (isServerUnavailable(err)) {
+        await supabaseRpc('sbl_admin_logout', { p_session_token: sessionToken }).catch(() => {});
+      }
+    }
+  }
+
+  async function changeAdminPin(sessionToken, currentPin, newPin) {
+    try {
+      return await apiRequest('/api/admin/change-pin', {
+        method: 'POST',
+        body: JSON.stringify({ sessionToken, currentPin, newPin })
+      });
+    } catch (err) {
+      if (!isServerUnavailable(err)) throw err;
+      return await supabaseRpc('sbl_admin_change_pin', {
+        p_session_token: sessionToken,
+        p_current_pin: currentPin,
+        p_new_pin: newPin
+      });
+    }
+  }
+
+  async function fetchAdminBookings(sessionToken, month = 'ALL') {
+    try {
+      const data = await apiRequest(
+        `/api/bookings?scope=admin&month=${encodeURIComponent(month)}`,
+        { headers: { 'x-admin-token': sessionToken } }
+      );
       return data.bookings || [];
     } catch (err) {
       if (!isServerUnavailable(err)) throw err;
       const data = await supabaseRpc('sbl_admin_get_bookings', {
-        p_pin: String(pin || '').trim(),
+        p_session_token: String(sessionToken || '').trim(),
         p_month: month || 'ALL'
       });
       return data.bookings || [];
@@ -345,16 +514,33 @@
   }
 
   async function updateBookingPickup(docketNo, payload) {
+    const body = { ...payload, sessionToken: state.adminToken };
     try {
       return await apiRequest(`/api/bookings/${encodeURIComponent(docketNo)}`, {
         method: 'PATCH',
-        body: JSON.stringify(payload)
+        body: JSON.stringify(body)
       });
     } catch (err) {
       if (!isServerUnavailable(err)) throw err;
       return await supabaseRpc('sbl_admin_update_booking', {
         p_docket_no: docketNo.trim().toUpperCase(),
-        p_payload: payload
+        p_payload: body
+      });
+    }
+  }
+
+  async function voidAdminBooking(docketNo, reason) {
+    try {
+      return await apiRequest('/api/admin/void', {
+        method: 'POST',
+        body: JSON.stringify({ sessionToken: state.adminToken, docketNo, reason })
+      });
+    } catch (err) {
+      if (!isServerUnavailable(err)) throw err;
+      return await supabaseRpc('sbl_admin_void_booking', {
+        p_session_token: state.adminToken,
+        p_docket_no: docketNo.trim().toUpperCase(),
+        p_reason: reason
       });
     }
   }
@@ -362,12 +548,16 @@
   // =========================================================
   // Auth & Profile Rendering
   // =========================================================
-  function setCurrentUser(user) {
+  function setCurrentUser(user, sessionToken = null) {
     state.currentUser = user;
     if (user) {
+      if (sessionToken) state.userToken = sessionToken;
       localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+      if (state.userToken) localStorage.setItem(STORAGE_KEYS.USER_TOKEN, state.userToken);
     } else {
+      state.userToken = null;
       localStorage.removeItem(STORAGE_KEYS.USER);
+      localStorage.removeItem(STORAGE_KEYS.USER_TOKEN);
     }
     renderAuthUI();
     prefillShipperFromUser();
@@ -415,6 +605,10 @@
     $('shipper-phone').value = state.currentUser.phone || '';
     $('shipper-gst').value = state.currentUser.gstNo || '';
     $('shipper-address').value = state.currentUser.address || '';
+    if ($('opt-rcm')) {
+      $('opt-rcm').checked = Boolean(state.currentUser.gstNo);
+    }
+    updateLiveSummary();
   }
 
   // =========================================================
@@ -432,34 +626,34 @@
         </div>
         <div class="goods-fields-grid">
           <div class="field">
-            <label>Article / Goods Description *</label>
-            <input type="text" class="js-item-field" data-index="${idx}" data-key="article" value="${escapeHtml(item.article)}" placeholder="e.g. Medical Goods, Garments" required />
+            <label for="item-${idx}-article">Article / Goods Description *</label>
+            <input id="item-${idx}-article" type="text" minlength="2" maxlength="80" class="js-item-field" data-index="${idx}" data-key="article" value="${escapeHtml(item.article)}" placeholder="e.g. Medical Goods, Garments" required />
           </div>
           <div class="field">
-            <label>Qty *</label>
-            <input type="number" min="1" step="1" class="js-item-field" data-index="${idx}" data-key="qty" value="${escapeHtml(item.qty)}" required />
+            <label for="item-${idx}-qty">Qty *</label>
+            <input id="item-${idx}-qty" type="number" min="1" max="10000" step="1" class="js-item-field" data-index="${idx}" data-key="qty" value="${escapeHtml(item.qty)}" required />
           </div>
           <div class="field">
-            <label>Unit</label>
-            <select class="js-item-field" data-index="${idx}" data-key="unit">
+            <label for="item-${idx}-unit">Unit</label>
+            <select id="item-${idx}-unit" class="js-item-field" data-index="${idx}" data-key="unit">
               ${['Boxes', 'Cartons', 'Bags', 'Drums', 'Bundles', 'Pallets'].map((u) => `<option value="${u}" ${item.unit === u ? 'selected' : ''}>${u}</option>`).join('')}
             </select>
           </div>
           <div class="field">
-            <label>L (cm) *</label>
-            <input type="number" min="0" step="0.01" class="js-item-field" data-index="${idx}" data-key="length" value="${escapeHtml(item.length)}" placeholder="0.00" required />
+            <label for="item-${idx}-length">L (cm) *</label>
+            <input id="item-${idx}-length" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="length" value="${escapeHtml(item.length)}" placeholder="1 - 500" required />
           </div>
           <div class="field">
-            <label>B (cm) *</label>
-            <input type="number" min="0" step="0.01" class="js-item-field" data-index="${idx}" data-key="breadth" value="${escapeHtml(item.breadth)}" placeholder="0.00" required />
+            <label for="item-${idx}-breadth">B (cm) *</label>
+            <input id="item-${idx}-breadth" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="breadth" value="${escapeHtml(item.breadth)}" placeholder="1 - 500" required />
           </div>
           <div class="field">
-            <label>H (cm) *</label>
-            <input type="number" min="0" step="0.01" class="js-item-field" data-index="${idx}" data-key="height" value="${escapeHtml(item.height)}" placeholder="0.00" required />
+            <label for="item-${idx}-height">H (cm) *</label>
+            <input id="item-${idx}-height" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="height" value="${escapeHtml(item.height)}" placeholder="1 - 500" required />
           </div>
           <div class="field">
-            <label>Approx Wt (Kg) *</label>
-            <input type="number" min="0.1" step="0.1" class="js-item-field" data-index="${idx}" data-key="approxWeight" value="${escapeHtml(item.approxWeight)}" placeholder="e.g. 50" required />
+            <label for="item-${idx}-approxWeight">Approx Wt (Kg) *</label>
+            <input id="item-${idx}-approxWeight" type="number" min="0.1" max="50000" step="0.1" class="js-item-field" data-index="${idx}" data-key="approxWeight" value="${escapeHtml(item.approxWeight)}" placeholder="0.1 - 50000" required />
           </div>
         </div>
       </div>
@@ -492,26 +686,41 @@
     const totalWeight = roundMoney(
       state.goodsItems.reduce((sum, item) => sum + Math.max(0, Number(item.approxWeight || 0)), 0)
     );
+    const volumetricWeight = computeVolumetricWeight(state.goodsItems);
     const includeLoading = $('opt-loading').checked;
     const includeUnloading = $('opt-unloading').checked;
     const includeOda = $('opt-oda').checked;
+    const rcmApplicable = Boolean($('opt-rcm')?.checked);
+    const consigneeGst = String($('consignee-gst')?.value || '').trim().toUpperCase();
+    const isInterstate = VALIDATORS.isValidGstin(consigneeGst) && consigneeGst !== '' && consigneeGst.slice(0, 2) !== '10';
 
     const p = computePricing({
       approxWeight: totalWeight,
+      volumetricWeight,
       includeLoading,
       includeUnloading,
-      includeOda
+      includeOda,
+      isInterstate,
+      rcmApplicable
     });
 
     $('sum-weight').textContent = `${totalWeight.toFixed(2)} Kg`;
-    $('sum-weight-calc').textContent = totalWeight.toFixed(2);
+    if ($('sum-vol-weight')) $('sum-vol-weight').textContent = `${volumetricWeight.toFixed(2)} Kg`;
+    if ($('sum-charge-weight')) $('sum-charge-weight').textContent = `${p.chargeableWeight.toFixed(2)} Kg`;
+    $('sum-weight-calc').textContent = p.chargeableWeight.toFixed(2);
     $('sum-freight').textContent = formatINR(p.freight);
     $('sum-loading').textContent = formatINR(p.loading);
     $('sum-unloading').textContent = formatINR(p.unloading);
     $('sum-oda').textContent = formatINR(p.oda);
     $('sum-subtotal').textContent = formatINR(p.subTotal);
-    $('sum-sgst').textContent = formatINR(p.sgst);
-    $('sum-cgst').textContent = formatINR(p.cgst);
+    const taxBox = $('sum-tax-rows');
+    if (taxBox) {
+      taxBox.innerHTML = p.isInterstate
+        ? `<div class="sum-row muted"><span>IGST (5%)</span><span>${formatINR(p.igst)}</span></div>`
+        : `<div class="sum-row muted"><span>SGST (2.5%)</span><span>${formatINR(p.sgst)}</span></div>
+           <div class="sum-row muted"><span>CGST (2.5%)</span><span>${formatINR(p.cgst)}</span></div>`;
+    }
+    $('sum-rcm-note')?.classList.toggle('hidden', !rcmApplicable);
     $('sum-grand').textContent = formatINR(p.grandTotal);
   }
 
@@ -519,8 +728,14 @@
   // Printable Docket & Consignment Note Renderer
   // =========================================================
   function renderDocketHtml(b) {
-    const p = b.pricing || computePricing(b);
+    const volWt = Number(b.volumetricWeight || computeVolumetricWeight(b.items));
+    const p = b.pricing || computePricing({ ...b, volumetricWeight: volWt });
     const displayWeight = b.actualWeight ? `${Number(b.actualWeight).toFixed(2)} Kg` : `${Number(b.approxWeight).toFixed(2)} Kg (Approx)`;
+    const chargeableWt = Number(p.chargeableWeight || p.billableWeight || b.actualWeight || b.approxWeight);
+    const taxRowsHtml = p.igst > 0
+      ? `<tr><td>IGST (5%):</td><td>${formatINR(p.igst)}</td></tr>`
+      : `<tr><td>SGST (2.5%):</td><td>${formatINR(p.sgst)}</td></tr>
+         <tr><td>CGST (2.5%):</td><td>${formatINR(p.cgst)}</td></tr>`;
     const itemRows = (b.items || [])
       .map(
         (it, idx) => `
@@ -594,15 +809,19 @@
               </div>
             </div>
             <table class="cost-mini-table">
-              <tr><td>Wt:</td><td>${displayWeight}</td></tr>
+              <tr><td>Wt (Declared):</td><td>${displayWeight}</td></tr>
+              ${volWt > 0 ? `<tr><td>Volumetric Wt:</td><td>${volWt.toFixed(2)} Kg</td></tr>` : ''}
+              <tr><td>Chargeable Wt:</td><td><strong>${chargeableWt.toFixed(2)} Kg</strong></td></tr>
               <tr><td>Freight (@₹${p.ratePerKg}/kg):</td><td>${formatINR(p.freight)}</td></tr>
               <tr><td>Load/Unload:</td><td>${formatINR(p.loading + p.unloading)}</td></tr>
               ${p.oda > 0 ? `<tr><td>ODA Charge:</td><td>${formatINR(p.oda)}</td></tr>` : ''}
               <tr><td>Sub Total:</td><td>${formatINR(p.subTotal)}</td></tr>
-              <tr><td>SGST (2.5%):</td><td>${formatINR(p.sgst)}</td></tr>
-              <tr><td>CGST (2.5%):</td><td>${formatINR(p.cgst)}</td></tr>
+              ${taxRowsHtml}
               <tr class="cost-grand-row"><td>Grand Total:</td><td>${formatINR(p.grandTotal)}</td></tr>
             </table>
+            <div style="font-size:10px;color:#475569;margin-top:4px;">
+              SAC: 996511 • RCM: ${b.rcmApplicable ? 'Yes (Consignor)' : 'No (FCM)'}
+            </div>
           </div>
 
           <div>
@@ -637,8 +856,11 @@
   }
 
   function renderInvoiceHtml(b) {
-    const p = b.pricing || computePricing(b);
-    const weightVal = b.actualWeight ? Number(b.actualWeight) : Number(b.approxWeight);
+    const volWt = Number(b.volumetricWeight || computeVolumetricWeight(b.items));
+    const p = b.pricing || computePricing({ ...b, volumetricWeight: volWt });
+    const weightVal = Number(p.chargeableWeight || p.billableWeight || (b.actualWeight ? b.actualWeight : b.approxWeight));
+    const taxLabel = p.igst > 0 ? 'IGST (5%)' : 'SGST (2.5%) + CGST (2.5%)';
+    const taxTotal = p.igst > 0 ? p.igst : roundMoney(p.sgst + p.cgst);
     const itemsHtml = (b.items || [])
       .map(
         (it, idx) => `
@@ -658,7 +880,7 @@
     return `
       <div class="invoice-paper">
         <div class="invoice-watermark">
-          <img src="assets/sbl-logo.jpeg" alt="" />
+          <img src="assets/sbl-logo.jpeg" alt="South Bihar Logistics Watermark" />
         </div>
 
         <div class="invoice-top">
@@ -700,10 +922,11 @@
           <div class="invoice-box">
             <h5>Dispatch Details</h5>
             <div><strong>Date:</strong> ${formatDateOnly(b.createdAt)}</div>
-            <div><strong>Docket / LR No.:</strong> ${escapeHtml(b.lrNo || b.docketNo)}</div>
+            <div><strong>Docket No.:</strong> ${escapeHtml(b.docketNo)}</div>
+            <div><strong>LR No.:</strong> ${escapeHtml(b.lrNo || 'Pending Pickup')}</div>
             <div><strong>Vehicle No.:</strong> ${escapeHtml(b.vehicleNo || 'Pending Pickup')}</div>
             <div><strong>From → To:</strong> ${escapeHtml(b.bookingBranch)} → ${escapeHtml(b.deliveryBranch)}</div>
-            <div><strong>Mode:</strong> ${escapeHtml(b.mode || 'Surface Express')}</div>
+            <div><strong>SAC Code:</strong> 996511 (${escapeHtml(b.mode || 'Surface Express')})</div>
           </div>
         </div>
 
@@ -726,7 +949,9 @@
 
         <div class="invoice-totals-row">
           <div style="font-size:11.5px;">
-            <p style="margin:0 0 8px;"><strong>Total Weight (in words):</strong> ${numberToWords(weightVal)} Kilograms Only</p>
+            <p style="margin:0 0 6px;"><strong>Chargeable Weight (in words):</strong> ${weightToWords(weightVal)} (${weightVal.toFixed(2)} kg${volWt > 0 ? `, Vol: ${volWt.toFixed(2)} kg` : ''})</p>
+            <p style="margin:0 0 6px;"><strong>Total Amount (in words):</strong> ${amountToWordsINR(p.grandTotal)}</p>
+            <p style="margin:0 0 6px;"><strong>GST Reverse Charge (RCM):</strong> ${b.rcmApplicable ? 'Yes — Tax payable under Reverse Charge' : 'No (Forward Charge)'}</p>
             <p style="margin:0 0 8px;"><strong>Payment Terms:</strong> ${escapeHtml(b.paymentTerms || 'RTGS/NEFT/Cash as per agreement')} (${escapeHtml(b.basis)})</p>
             <div style="font-size:10.5px;color:#475569;line-height:1.45;">
               <strong>Terms &amp; Conditions:</strong><br/>
@@ -740,7 +965,7 @@
             <tr><td>Freight Charges</td><td style="text-align:right;">${formatINR(p.freight)}</td></tr>
             <tr><td>Loading &amp; Unloading Charges</td><td style="text-align:right;">${formatINR(p.loading + p.unloading)}</td></tr>
             <tr><td>ODA / ODC Charges</td><td style="text-align:right;">${formatINR(p.oda)}</td></tr>
-            <tr><td>SGST (2.5%) + CGST (2.5%)</td><td style="text-align:right;">${formatINR(p.sgst + p.cgst)}</td></tr>
+            <tr><td>${taxLabel}</td><td style="text-align:right;">${formatINR(taxTotal)}</td></tr>
             <tr class="total-row"><td>Total Amount (₹)</td><td style="text-align:right;">${formatINR(p.grandTotal)}</td></tr>
           </table>
         </div>
@@ -774,6 +999,52 @@
   // =========================================================
   // Tracking & Customer History
   // =========================================================
+  function renderTrackSummary(summary) {
+    const box = $('track-result-box');
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="track-top">
+        <div>
+          <span class="mini-label">DOCKET NUMBER</span>
+          <h3 style="font-family:'JetBrains Mono',monospace;">${escapeHtml(summary.docketNo)}</h3>
+        </div>
+        <span class="status-pill ${getStatusBadgeClass(summary.status)}">${escapeHtml(summary.status)}</span>
+      </div>
+      <div class="track-meta-grid">
+        <div class="meta-tile"><span>Route</span><strong>${escapeHtml(summary.bookingBranch)} → ${escapeHtml(summary.deliveryBranch)}</strong></div>
+        <div class="meta-tile"><span>Est. Delivery</span><strong>${escapeHtml(summary.estDelivery || '1-2 Days')}</strong></div>
+        <div class="meta-tile"><span>Dispatch Mode</span><strong>${escapeHtml(summary.mode || 'Pending Assignment')}</strong></div>
+        <div class="meta-tile"><span>Booked On</span><strong>${formatDateTime(summary.createdAt)}</strong></div>
+      </div>
+      <div class="track-verify-box">
+        <div style="font-size:0.84rem;color:#475569;">
+          <strong>Need full consignment details or printable Docket / Tax Bill?</strong><br/>
+          <span>Verify the last 4 digits of the Shipper or Consignee mobile number.</span>
+        </div>
+        <form id="track-verify-form" class="track-verify-form">
+          <label for="track-phone-last4" class="sr-only">Last 4 digits of mobile</label>
+          <input id="track-phone-last4" type="tel" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="Last 4 digits" ${(state.userToken || state.adminToken) ? '' : 'required'} />
+          <button type="submit" class="btn btn-sm btn-primary">Verify &amp; View Details</button>
+        </form>
+      </div>
+    `;
+
+    $('track-verify-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const last4 = $('track-phone-last4').value.trim();
+      if (!state.userToken && !state.adminToken && !/^[0-9]{4}$/.test(last4)) {
+        showToast('Enter the 4 digits of the Shipper or Consignee mobile number.', true);
+        return;
+      }
+      try {
+        const booking = await fetchDocketVerified(summary.docketNo, last4);
+        renderTrackResult(booking);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
   function renderTrackResult(booking) {
     const box = $('track-result-box');
     const p = booking.pricing || computePricing(booking);
@@ -781,7 +1052,7 @@
     box.innerHTML = `
       <div class="track-top">
         <div>
-          <span class="mini-label">DOCKET NUMBER</span>
+          <span class="mini-label">DOCKET NUMBER (VERIFIED)</span>
           <h3 style="font-family:'JetBrains Mono',monospace;">${escapeHtml(booking.docketNo)}</h3>
         </div>
         <span class="status-pill ${getStatusBadgeClass(booking.status)}">${escapeHtml(booking.status)}</span>
@@ -789,7 +1060,7 @@
       <div class="track-meta-grid">
         <div class="meta-tile"><span>Consignor → Consignee</span><strong>${escapeHtml(booking.consignor.name)} → ${escapeHtml(booking.consignee.name)}</strong></div>
         <div class="meta-tile"><span>Route</span><strong>${escapeHtml(booking.bookingBranch)} → ${escapeHtml(booking.deliveryBranch)}</strong></div>
-        <div class="meta-tile"><span>Weight (Approx / Actual)</span><strong>${booking.approxWeight} kg / ${booking.actualWeight ? `${booking.actualWeight} kg` : 'Pending Pickup'}</strong></div>
+        <div class="meta-tile"><span>Weight (Approx / Chargeable / Actual)</span><strong>${booking.approxWeight} kg / ${p.chargeableWeight || booking.approxWeight} kg / ${booking.actualWeight ? `${booking.actualWeight} kg` : 'Pending Pickup'}</strong></div>
         <div class="meta-tile"><span>LR No. &amp; Vehicle No.</span><strong>${escapeHtml(booking.lrNo || 'Pending')} • ${escapeHtml(booking.vehicleNo || 'Pending')}</strong></div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -805,11 +1076,18 @@
   }
 
   async function handleTrackLookup(docketNo) {
+    const box = $('track-result-box');
+    box.classList.add('hidden');
+    box.innerHTML = '';
+
     const clean = String(docketNo || '').trim().toUpperCase();
-    if (!clean) return;
+    if (!clean) {
+      showToast('Please enter a Docket Number to track.', true);
+      return;
+    }
     try {
-      const booking = await fetchDocket(clean);
-      renderTrackResult(booking);
+      const summary = await fetchDocket(clean);
+      renderTrackSummary(summary);
       $('track').scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       showToast(err.message, true);
@@ -819,14 +1097,14 @@
   async function refreshCustomerBookings() {
     const wrap = $('customer-history-list');
     const pill = $('history-count-pill');
-    if (!state.currentUser) {
+    if (!state.currentUser || !state.userToken) {
       pill.textContent = 'Sign in to view your bookings';
       wrap.innerHTML = '<p style="color:#64748b;margin:0;font-size:0.9rem;">Register or log in above to view your shipment history and download confirmation dockets.</p>';
       return;
     }
 
     try {
-      const list = await fetchUserBookings(state.currentUser.id);
+      const list = await fetchUserBookings(state.userToken);
       state.customerBookings = list;
       pill.textContent = `${list.length} Shipment${list.length === 1 ? '' : 's'}`;
 
@@ -931,17 +1209,18 @@
       });
     }
 
-    const totalRevenue = rows.reduce((s, b) => s + Number((b.pricing || computePricing(b)).grandTotal || 0), 0);
-    const totalWeight = rows.reduce((s, b) => s + Number(b.actualWeight || b.approxWeight || 0), 0);
-    const pendingPickups = rows.filter((b) => String(b.status).toLowerCase().includes('booked')).length;
+    const activeRows = rows.filter((b) => String(b.status) !== 'Voided');
+    const totalRevenue = activeRows.reduce((s, b) => s + Number((b.pricing || computePricing(b)).grandTotal || 0), 0);
+    const totalWeight = activeRows.reduce((s, b) => s + Number(b.actualWeight || b.approxWeight || 0), 0);
+    const pendingPickups = activeRows.filter((b) => String(b.status).toLowerCase().includes('booked')).length;
 
     const badge = $('admin-status-badge');
     if (badge) {
-      badge.textContent = `${rows.length} in ${month === 'ALL' ? 'All' : month} • ${pendingPickups} Pickup`;
+      badge.textContent = `${activeRows.length} in ${month === 'ALL' ? 'All' : month} • ${pendingPickups} Pickup`;
     }
 
     $('admin-kpi-grid').innerHTML = `
-      <div class="kpi-card"><span>Bookings (${formatMonthLabel(month)})</span><strong>${rows.length}</strong></div>
+      <div class="kpi-card"><span>Active Bookings (${formatMonthLabel(month)})</span><strong>${activeRows.length}</strong></div>
       <div class="kpi-card"><span>Monthly Billing (incl. GST)</span><strong>${formatINR(totalRevenue)}</strong></div>
       <div class="kpi-card"><span>Total Cargo Weight</span><strong>${totalWeight.toLocaleString('en-IN')} Kg</strong></div>
       <div class="kpi-card"><span>Pending Pickup Verification</span><strong>${pendingPickups}</strong></div>
@@ -975,7 +1254,7 @@
           </td>
           <td>
             <div>${dims}</div>
-            <small>Approx: ${b.approxWeight} kg | Actual: ${b.actualWeight ? `<strong>${b.actualWeight} kg</strong>` : '<em>Pending</em>'}</small>
+            <small>Approx: ${b.approxWeight} kg | Vol: ${Number(b.volumetricWeight || 0)} kg | Actual: ${b.actualWeight ? `<strong>${b.actualWeight} kg</strong>` : '<em>Pending</em>'}</small>
           </td>
           <td>
             <div>LR: <strong>${escapeHtml(b.lrNo || '—')}</strong></div>
@@ -1012,15 +1291,26 @@
   function openPickupEditor(docketNo) {
     const b = state.adminBookings.find((x) => x.docketNo === docketNo);
     if (!b) return;
+    if (b.status === 'Voided') {
+      showToast(`Docket ${b.docketNo} is voided and cannot be edited.`, true);
+      return;
+    }
     state.editingDocket = docketNo;
     const editor = $('admin-pickup-editor');
     const p = b.pricing || computePricing(b);
+    const currentIdx = Math.max(0, STATUS_ORDER.indexOf(b.status));
+    const allowedStatuses = STATUS_ORDER.slice(currentIdx);
+    const ratesLocked = currentIdx >= 1;
+
     editor.classList.remove('hidden');
     editor.innerHTML = `
       <div class="pickup-editor-head">
         <div>
           <strong>Enter Pickup &amp; Dispatch Details — <code>${escapeHtml(b.docketNo)}</code></strong>
-          <div style="font-size:0.8rem;color:#78350f;">Customer: ${escapeHtml(b.consignor.name)} → ${escapeHtml(b.consignee.name)} (${escapeHtml(b.consignee.destinationHub)})</div>
+          <div style="font-size:0.8rem;color:#78350f;">
+            Customer: ${escapeHtml(b.consignor.name)} → ${escapeHtml(b.consignee.name)} (${escapeHtml(b.consignee.destinationHub)})
+            ${ratesLocked ? ' • <strong>Rates &amp; weight locked after pickup</strong>' : ''}
+          </div>
         </div>
         <button type="button" id="close-pickup-editor" class="btn btn-xs btn-outline-dark">Cancel</button>
       </div>
@@ -1028,65 +1318,71 @@
       <form id="pickup-update-form">
         <div class="pickup-form-grid">
           <div class="field">
-            <label>Actual Weight (Kg)</label>
-            <input id="pk-actual-wt" type="number" step="0.1" min="0" value="${escapeHtml(b.actualWeight ?? b.approxWeight)}" required />
+            <label for="pk-actual-wt">Actual Weight (Kg)</label>
+            <input id="pk-actual-wt" type="number" step="0.1" min="0.1" max="50000" value="${escapeHtml(b.actualWeight ?? b.approxWeight)}" ${ratesLocked ? 'disabled' : 'required'} />
           </div>
           <div class="field">
-            <label>Rate (₹/kg)</label>
-            <input id="pk-rate" type="number" step="0.5" min="1" value="${escapeHtml(p.ratePerKg || COMPANY.ratePerKg)}" required />
+            <label for="pk-rate">Rate (₹/kg, 3–30)</label>
+            <input id="pk-rate" type="number" step="0.5" min="3" max="30" value="${escapeHtml(p.ratePerKg || COMPANY.ratePerKg)}" ${ratesLocked ? 'disabled' : 'required'} />
           </div>
           <div class="field">
-            <label>LR No.</label>
-            <input id="pk-lr" type="text" value="${escapeHtml(b.lrNo || '')}" placeholder="e.g. SBL/2026/075" />
+            <label for="pk-lr">LR No.</label>
+            <input id="pk-lr" type="text" maxlength="40" value="${escapeHtml(b.lrNo || '')}" placeholder="e.g. SBL/26-27/075" />
           </div>
           <div class="field">
-            <label>Vehicle No.</label>
-            <input id="pk-vehicle" type="text" value="${escapeHtml(b.vehicleNo || '')}" placeholder="e.g. BR01GC4280" />
+            <label for="pk-vehicle">Vehicle No.</label>
+            <input id="pk-vehicle" type="text" maxlength="15" pattern="^[A-Za-z]{2}[0-9]{2}[A-Za-z]{1,3}[0-9]{4}$" value="${escapeHtml(b.vehicleNo || '')}" placeholder="e.g. BR01GC4280" />
           </div>
           <div class="field">
-            <label>Transport Mode</label>
+            <label for="pk-mode">Transport Mode</label>
             <select id="pk-mode">
-              ${['Surface Express', 'Full Truck Load (FTL)', 'Part Truck Load (PTL)', 'Door-to-Door Parcel'].map((m) => `<option value="${m}" ${b.mode === m ? 'selected' : ''}>${m}</option>`).join('')}
+              ${['Pending Pickup Assignment', 'Surface Express', 'Full Truck Load (FTL)', 'Part Truck Load (PTL)', 'Door-to-Door Parcel'].map((m) => `<option value="${m}" ${b.mode === m ? 'selected' : ''}>${m}</option>`).join('')}
             </select>
           </div>
           <div class="field">
-            <label>Driver Name</label>
-            <input id="pk-driver" type="text" value="${escapeHtml(b.driverName || '')}" placeholder="Driver Name" />
+            <label for="pk-driver">Driver Name</label>
+            <input id="pk-driver" type="text" maxlength="60" value="${escapeHtml(b.driverName || '')}" placeholder="Driver Name" />
           </div>
           <div class="field">
-            <label>Delivery Branch</label>
-            <input id="pk-del-branch" type="text" value="${escapeHtml(b.deliveryBranch || b.consignee.destinationHub)}" />
+            <label for="pk-del-branch">Delivery Branch</label>
+            <input id="pk-del-branch" type="text" maxlength="60" value="${escapeHtml(b.deliveryBranch || b.consignee.destinationHub)}" />
           </div>
           <div class="field">
-            <label>Est. Delivery</label>
-            <input id="pk-est" type="text" value="${escapeHtml(b.estDelivery || '1 Day')}" />
+            <label for="pk-est">Est. Delivery</label>
+            <input id="pk-est" type="text" maxlength="30" value="${escapeHtml(b.estDelivery || '1 Day')}" />
           </div>
           <div class="field">
-            <label>Payment Basis</label>
+            <label for="pk-basis">Payment Basis</label>
             <select id="pk-basis">
               ${['To Pay', 'Paid', 'To Be Billed'].map((x) => `<option value="${x}" ${b.basis === x ? 'selected' : ''}>${x}</option>`).join('')}
             </select>
           </div>
           <div class="field">
-            <label>Shipment Status</label>
+            <label for="pk-status">Shipment Status (Forward-Only)</label>
             <select id="pk-status">
-              ${['BOOKED & READY FOR DISPATCH AT PATNA', 'Picked Up', 'In Transit', 'Out for Delivery', 'Delivered'].map((st) => `<option value="${st}" ${b.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              ${allowedStatuses.map((st) => `<option value="${st}" ${b.status === st ? 'selected' : ''}>${st}</option>`).join('')}
             </select>
           </div>
           <div class="field">
             <label>Additional Charges</label>
             <div style="display:flex;gap:10px;padding-top:6px;font-size:0.8rem;">
-              <label><input type="checkbox" id="pk-load" ${b.includeLoading !== false ? 'checked' : ''}/> Load ₹500</label>
-              <label><input type="checkbox" id="pk-unload" ${b.includeUnloading !== false ? 'checked' : ''}/> Unload ₹500</label>
-              <label><input type="checkbox" id="pk-oda" ${b.includeOda ? 'checked' : ''}/> ODA ₹800</label>
+              <label for="pk-load"><input type="checkbox" id="pk-load" ${b.includeLoading !== false ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> Load ₹500</label>
+              <label for="pk-unload"><input type="checkbox" id="pk-unload" ${b.includeUnloading !== false ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> Unload ₹500</label>
+              <label for="pk-oda"><input type="checkbox" id="pk-oda" ${b.includeOda ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> ODA ₹800</label>
             </div>
           </div>
           <div class="field">
-            <label>Pickup Remarks</label>
-            <input id="pk-notes" type="text" value="${escapeHtml(b.pickupNotes || '')}" placeholder="e.g. Verified at pickup" />
+            <label for="pk-notes">Pickup Remarks</label>
+            <input id="pk-notes" type="text" maxlength="200" value="${escapeHtml(b.pickupNotes || '')}" placeholder="e.g. Verified at pickup" />
           </div>
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;">
+          ${b.status !== 'Delivered' ? `
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <label for="pk-void-reason" class="sr-only">Void Reason</label>
+            <input id="pk-void-reason" type="text" maxlength="120" placeholder="Void reason (min 5 chars)" style="border:1px solid #fca5a5;border-radius:8px;padding:6px 10px;font-size:0.82rem;" />
+            <button type="button" id="pk-void-btn" class="btn btn-xs btn-outline-dark" style="border-color:#dc2626;color:#991b1b;">Void Booking</button>
+          </div>` : '<div></div>'}
           <button type="submit" class="btn btn-sm btn-primary">Save Pickup Details &amp; Recalculate Bill</button>
         </div>
       </form>
@@ -1094,18 +1390,53 @@
 
     $('close-pickup-editor').addEventListener('click', () => {
       editor.classList.add('hidden');
+      editor.innerHTML = '';
       state.editingDocket = null;
+    });
+
+    $('pk-void-btn')?.addEventListener('click', async () => {
+      const reason = $('pk-void-reason')?.value.trim() || '';
+      if (reason.length < 5) {
+        showToast('Enter a void reason (at least 5 characters).', true);
+        return;
+      }
+      try {
+        const res = await voidAdminBooking(docketNo, reason);
+        showToast(`Voided docket ${res.booking.docketNo}`);
+        editor.classList.add('hidden');
+        editor.innerHTML = '';
+        await loadAdminBookings();
+        refreshCustomerBookings();
+      } catch (err) {
+        showToast(err.message, true);
+      }
     });
 
     $('pickup-update-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const actualWeight = Number($('pk-actual-wt').value);
+      const ratePerKg = Number($('pk-rate').value);
+      const vehicleNo = $('pk-vehicle').value.trim().toUpperCase();
+
+      if (!Number.isFinite(actualWeight) || actualWeight < 0.1 || actualWeight > 50000) {
+        showToast('Actual weight must be between 0.1 and 50,000 kg.', true);
+        return;
+      }
+      if (!Number.isFinite(ratePerKg) || ratePerKg < 3 || ratePerKg > 30) {
+        showToast('Rate per kg must be between ₹3 and ₹30.', true);
+        return;
+      }
+      if (!VALIDATORS.isValidVehicle(vehicleNo)) {
+        showToast('Vehicle No. must match Indian plate format (e.g. BR01GC4280).', true);
+        return;
+      }
+
       try {
         const res = await updateBookingPickup(docketNo, {
-          pin: state.adminPin,
-          actualWeight: Number($('pk-actual-wt').value),
-          ratePerKg: Number($('pk-rate').value),
+          actualWeight,
+          ratePerKg,
           lrNo: $('pk-lr').value.trim(),
-          vehicleNo: $('pk-vehicle').value.trim().toUpperCase(),
+          vehicleNo,
           mode: $('pk-mode').value,
           driverName: $('pk-driver').value.trim(),
           deliveryBranch: $('pk-del-branch').value.trim(),
@@ -1119,6 +1450,7 @@
         });
         showToast(`Updated pickup details for ${res.booking.docketNo}`);
         editor.classList.add('hidden');
+        editor.innerHTML = '';
         await loadAdminBookings();
         refreshCustomerBookings();
       } catch (err) {
@@ -1128,13 +1460,16 @@
   }
 
   async function loadAdminBookings() {
-    if (!state.adminPin) return;
+    if (!state.adminToken) return;
     try {
-      const all = await fetchAdminBookings(state.adminPin, 'ALL');
+      const all = await fetchAdminBookings(state.adminToken, 'ALL');
       state.adminBookings = all;
       populateAdminMonths(all);
       renderAdminDashboard();
     } catch (err) {
+      if (String(err.message).toLowerCase().includes('expired') || String(err.message).toLowerCase().includes('unauthorized')) {
+        wipeAdminState();
+      }
       showToast(err.message, true);
     }
   }
@@ -1153,16 +1488,22 @@
     const headers = [
       'Docket No', 'Invoice No', 'Booking Date', 'Customer Name', 'Customer Phone',
       'Consignee Name', 'Destination Hub', 'Goods & Dimensions', 'Approx Wt (kg)',
-      'Actual Wt (kg)', 'LR No', 'Vehicle No', 'Sub Total (INR)', 'GST 5% (INR)',
-      'Grand Total (INR)', 'Payment Basis', 'Status'
+      'Volumetric Wt (kg)', 'Actual Wt (kg)', 'LR No', 'Vehicle No', 'Sub Total (INR)', 'GST 5% (INR)',
+      'Grand Total (INR)', 'Payment Basis', 'RCM', 'Status'
     ];
 
-    const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = [headers.map(csvEscape).join(',')];
+    const sanitizeCsvCell = (v) => {
+      const s = String(v ?? '');
+      // Prevent spreadsheet formula injection (=, +, -, @, tab, CR)
+      const safe = /^\s*[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const lines = [headers.map(sanitizeCsvCell).join(',')];
 
     rows.forEach((b) => {
       const p = b.pricing || computePricing(b);
       const dims = (b.items || []).map((i) => `${i.article} (${i.length}x${i.breadth}x${i.height})`).join('; ');
+      const gstTotal = roundMoney((p.sgst || 0) + (p.cgst || 0) + (p.igst || 0));
       lines.push(
         [
           b.docketNo,
@@ -1174,16 +1515,18 @@
           b.consignee?.destinationHub,
           dims,
           b.approxWeight,
+          b.volumetricWeight || 0,
           b.actualWeight || 'Pending',
           b.lrNo || 'Pending',
           b.vehicleNo || 'Pending',
           p.subTotal,
-          roundMoney(p.sgst + p.cgst),
+          gstTotal,
           p.grandTotal,
           b.basis,
+          b.rcmApplicable ? 'Yes' : 'No',
           b.status
         ]
-          .map(csvEscape)
+          .map(sanitizeCsvCell)
           .join(',')
       );
     });
@@ -1196,6 +1539,26 @@
     a.click();
     URL.revokeObjectURL(url);
     showToast(`Exported ${rows.length} bookings for ${formatMonthLabel(month)}.`);
+  }
+
+  function wipeAdminState() {
+    state.adminToken = null;
+    state.adminBookings = [];
+    state.editingDocket = null;
+    sessionStorage.removeItem(STORAGE_KEYS.ADMIN_TOKEN);
+    sessionStorage.removeItem('sbl_admin_pin_v1');
+    $('admin-workspace-view')?.classList.add('hidden');
+    $('admin-pin-view')?.classList.remove('hidden');
+    $('admin-lock-btn')?.classList.add('hidden');
+    $('admin-change-pin-form')?.classList.add('hidden');
+    if ($('admin-pin-input')) $('admin-pin-input').value = '';
+    if ($('admin-kpi-grid')) $('admin-kpi-grid').innerHTML = '';
+    if ($('admin-bookings-tbody')) $('admin-bookings-tbody').innerHTML = '';
+    if ($('admin-pickup-editor')) {
+      $('admin-pickup-editor').innerHTML = '';
+      $('admin-pickup-editor').classList.add('hidden');
+    }
+    if ($('admin-status-badge')) $('admin-status-badge').textContent = 'Owner Portal';
   }
 
   // =========================================================
@@ -1216,7 +1579,7 @@
     $('fill-demo-login-btn').addEventListener('click', async () => {
       try {
         const res = await loginCustomer({ identifier: 'abc.traders@example.com', password: 'demo1234' });
-        setCurrentUser(res.user);
+        setCurrentUser(res.user, res.sessionToken);
         showToast(`Signed in as ${res.user.name}`);
       } catch (err) {
         showToast(err.message, true);
@@ -1226,17 +1589,36 @@
     // Register Form
     $('register-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const name = VALIDATORS.stripTags($('reg-name').value);
+      const phone = $('reg-phone').value.trim();
+      const email = $('reg-email').value.trim().toLowerCase();
+      const password = $('reg-password').value;
+      const city = VALIDATORS.stripTags($('reg-city').value) || 'Patna';
+      const gstNo = $('reg-gst').value.trim().toUpperCase();
+      const address = VALIDATORS.stripTags($('reg-address').value);
+
+      if (!VALIDATORS.isValidName(name)) {
+        return showToast('Business/Customer Name must be 2–60 valid characters.', true);
+      }
+      if (!VALIDATORS.isValidPhone(phone)) {
+        return showToast('Enter a valid 10-digit Indian mobile number (starting with 6–9).', true);
+      }
+      if (!VALIDATORS.isValidEmail(email)) {
+        return showToast('Enter a valid email address (e.g. name@company.com).', true);
+      }
+      if (!VALIDATORS.isValidGstin(gstNo)) {
+        return showToast('GSTIN must be 15 characters with a valid state code (01–38).', true);
+      }
+      if (!VALIDATORS.isValidAddress(address)) {
+        return showToast('Pickup address must be 10–200 characters and contain valid text.', true);
+      }
+      if (password.length < 4 || password.length > 100) {
+        return showToast('Password must be 4–100 characters.', true);
+      }
+
       try {
-        const res = await registerCustomer({
-          name: $('reg-name').value.trim(),
-          phone: $('reg-phone').value.trim(),
-          email: $('reg-email').value.trim(),
-          password: $('reg-password').value,
-          city: $('reg-city').value.trim(),
-          gstNo: $('reg-gst').value.trim(),
-          address: $('reg-address').value.trim()
-        });
-        setCurrentUser(res.user);
+        const res = await registerCustomer({ name, phone, email, password, city, gstNo, address });
+        setCurrentUser(res.user, res.sessionToken);
         showToast(`Welcome, ${res.user.name}! Your account is registered.`);
       } catch (err) {
         showToast(err.message, true);
@@ -1251,7 +1633,7 @@
           identifier: $('login-identifier').value.trim(),
           password: $('login-password').value
         });
-        setCurrentUser(res.user);
+        setCurrentUser(res.user, res.sessionToken);
         showToast(`Signed in as ${res.user.name}`);
       } catch (err) {
         showToast(err.message, true);
@@ -1265,60 +1647,102 @@
 
     // Goods Items & Live Options
     $('add-item-btn').addEventListener('click', () => {
+      if (state.goodsItems.length >= 25) {
+        showToast('Maximum 25 articles per docket.', true);
+        return;
+      }
       state.goodsItems.push({ article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', approxWeight: '' });
       renderGoodsItems();
     });
 
-    ['opt-loading', 'opt-unloading', 'opt-oda'].forEach((id) => {
-      $(id).addEventListener('change', updateLiveSummary);
+    ['opt-loading', 'opt-unloading', 'opt-oda', 'opt-rcm', 'consignee-gst'].forEach((id) => {
+      $(id)?.addEventListener('change', updateLiveSummary);
+    });
+    $('shipper-gst')?.addEventListener('input', () => {
+      const gst = $('shipper-gst').value.trim().toUpperCase();
+      if ($('opt-rcm')) $('opt-rcm').checked = VALIDATORS.isValidGstin(gst) && gst !== '';
     });
 
     // Submit Booking
     $('booking-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!state.currentUser) {
+      if (!state.currentUser || !state.userToken) {
         showToast('Please register or log in first to confirm your booking.', true);
         $('auth-gate-card').scrollIntoView({ behavior: 'smooth' });
         return;
       }
 
+      const consignor = {
+        name: VALIDATORS.stripTags($('shipper-name').value),
+        phone: $('shipper-phone').value.trim(),
+        gstNo: $('shipper-gst').value.trim().toUpperCase(),
+        address: VALIDATORS.stripTags($('shipper-address').value)
+      };
+      const consignee = {
+        name: VALIDATORS.stripTags($('consignee-name').value),
+        phone: $('consignee-phone').value.trim(),
+        destinationHub: $('consignee-hub').value,
+        gstNo: $('consignee-gst').value.trim().toUpperCase(),
+        address: VALIDATORS.stripTags($('consignee-address').value)
+      };
+
+      if (!VALIDATORS.isValidName(consignor.name) || !VALIDATORS.isValidName(consignee.name)) {
+        return showToast('Shipper and Consignee names must be 2–60 valid characters.', true);
+      }
+      if (!VALIDATORS.isValidPhone(consignor.phone) || !VALIDATORS.isValidPhone(consignee.phone)) {
+        return showToast('Shipper and Consignee mobile numbers must be valid 10-digit numbers (6–9 start).', true);
+      }
+      if (!VALIDATORS.isValidGstin(consignor.gstNo) || !VALIDATORS.isValidGstin(consignee.gstNo)) {
+        return showToast('Invalid GSTIN format (15 characters with valid state code 01–38).', true);
+      }
+      if (!VALIDATORS.isValidAddress(consignor.address) || !VALIDATORS.isValidAddress(consignee.address)) {
+        return showToast('Pickup and delivery addresses must be 10–200 characters.', true);
+      }
+
+      const items = state.goodsItems.map((it) => ({
+        article: VALIDATORS.stripTags(it.article),
+        qty: Number(it.qty || 0),
+        unit: it.unit,
+        length: Number(it.length || 0),
+        breadth: Number(it.breadth || 0),
+        height: Number(it.height || 0),
+        approxWeight: Number(it.approxWeight || 0)
+      }));
+
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.article.length < 2 || it.article.length > 80 || !/[A-Za-z]/.test(it.article)) {
+          return showToast(`Article #${i + 1}: enter a valid goods description (2–80 chars).`, true);
+        }
+        if (!Number.isInteger(it.qty) || it.qty < 1 || it.qty > 10000) {
+          return showToast(`Article #${i + 1}: quantity must be an integer from 1 to 10,000.`, true);
+        }
+        if (it.length < 1 || it.length > 500 || it.breadth < 1 || it.breadth > 500 || it.height < 1 || it.height > 500) {
+          return showToast(`Article #${i + 1}: L, B, and H must each be between 1 and 500 cm.`, true);
+        }
+        if (!Number.isFinite(it.approxWeight) || it.approxWeight < 0.1 || it.approxWeight > 50000) {
+          return showToast(`Article #${i + 1}: weight must be between 0.1 and 50,000 kg.`, true);
+        }
+      }
+
       try {
         const res = await createBooking({
-          userId: state.currentUser.id,
-          consignor: {
-            name: $('shipper-name').value.trim(),
-            phone: $('shipper-phone').value.trim(),
-            gstNo: $('shipper-gst').value.trim(),
-            address: $('shipper-address').value.trim()
-          },
-          consignee: {
-            name: $('consignee-name').value.trim(),
-            phone: $('consignee-phone').value.trim(),
-            destinationHub: $('consignee-hub').value,
-            gstNo: $('consignee-gst').value.trim(),
-            address: $('consignee-address').value.trim()
-          },
+          consignor,
+          consignee,
           bookingBranch: $('booking-branch').value,
           basis: $('payment-basis').value,
-          paymentTerms: $('payment-terms').value.trim(),
+          paymentTerms: VALIDATORS.stripTags($('payment-terms').value),
           includeLoading: $('opt-loading').checked,
           includeUnloading: $('opt-unloading').checked,
           includeOda: $('opt-oda').checked,
-          items: state.goodsItems.map((it) => ({
-            article: it.article.trim(),
-            qty: Number(it.qty || 1),
-            unit: it.unit,
-            length: Number(it.length || 0),
-            breadth: Number(it.breadth || 0),
-            height: Number(it.height || 0),
-            approxWeight: Number(it.approxWeight || 0)
-          }))
+          rcmApplicable: Boolean($('opt-rcm')?.checked),
+          items
         });
 
         showToast(`Booking confirmed! Docket No: ${res.booking.docketNo}`);
         openDocumentModal(res.booking, 'docket');
         refreshCustomerBookings();
-        if (state.adminPin) loadAdminBookings();
+        if (state.adminToken) loadAdminBookings();
       } catch (err) {
         showToast(err.message, true);
       }
@@ -1360,7 +1784,7 @@
       modal.classList.toggle('hidden', !open);
       if (trigger) trigger.setAttribute('aria-expanded', String(open));
       if (open) {
-        if (state.adminPin) {
+        if (state.adminToken) {
           loadAdminBookings();
         } else {
           setTimeout(() => $('admin-pin-input')?.focus(), 40);
@@ -1387,17 +1811,14 @@
       }
     });
 
-    $('admin-demo-unlock').addEventListener('click', () => {
-      $('admin-pin-input').value = COMPANY.adminPin;
-    });
-
     $('admin-pin-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const pin = $('admin-pin-input').value.trim();
       try {
-        await verifyAdminPin(pin);
-        state.adminPin = pin;
-        sessionStorage.setItem(STORAGE_KEYS.ADMIN_PIN, pin);
+        const res = await verifyAdminPin(pin);
+        state.adminToken = res.sessionToken;
+        sessionStorage.setItem(STORAGE_KEYS.ADMIN_TOKEN, res.sessionToken);
+        $('admin-pin-input').value = '';
         $('admin-pin-view').classList.add('hidden');
         $('admin-workspace-view').classList.remove('hidden');
         $('admin-lock-btn').classList.remove('hidden');
@@ -1408,14 +1829,40 @@
       }
     });
 
-    $('admin-lock-btn').addEventListener('click', () => {
-      state.adminPin = null;
-      sessionStorage.removeItem(STORAGE_KEYS.ADMIN_PIN);
-      $('admin-workspace-view').classList.add('hidden');
-      $('admin-pin-view').classList.remove('hidden');
-      $('admin-lock-btn').classList.add('hidden');
-      $('admin-pin-input').value = '';
+    $('admin-lock-btn').addEventListener('click', async () => {
+      const tok = state.adminToken;
+      wipeAdminState();
+      await logoutAdminSession(tok);
       showToast('Owner Admin Panel locked.');
+    });
+
+    $('admin-change-pin-toggle')?.addEventListener('click', () => {
+      $('admin-change-pin-form')?.classList.toggle('hidden');
+    });
+
+    $('admin-change-pin-cancel')?.addEventListener('click', () => {
+      $('admin-change-pin-form')?.classList.add('hidden');
+      if ($('admin-cur-pin')) $('admin-cur-pin').value = '';
+      if ($('admin-new-pin')) $('admin-new-pin').value = '';
+    });
+
+    $('admin-change-pin-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPin = $('admin-cur-pin').value.trim();
+      const newPin = $('admin-new-pin').value.trim();
+      if (newPin.length < 6) {
+        showToast('New PIN must be at least 6 characters.', true);
+        return;
+      }
+      try {
+        await changeAdminPin(state.adminToken, currentPin, newPin);
+        $('admin-cur-pin').value = '';
+        $('admin-new-pin').value = '';
+        $('admin-change-pin-form').classList.add('hidden');
+        showToast('Owner Admin PIN updated securely.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
     });
 
     $('admin-month-select').addEventListener('change', renderAdminDashboard);
@@ -1426,27 +1873,28 @@
 
   function boot() {
     $('footer-year').textContent = String(new Date().getFullYear());
+    sessionStorage.removeItem('sbl_admin_pin_v1');
     initEvents();
     renderGoodsItems();
     populateAdminMonths();
 
     // Restore user session
     const savedUser = localStorage.getItem(STORAGE_KEYS.USER);
-    if (savedUser) {
+    const savedUserToken = localStorage.getItem(STORAGE_KEYS.USER_TOKEN);
+    if (savedUser && savedUserToken) {
       try {
-        setCurrentUser(JSON.parse(savedUser));
+        setCurrentUser(JSON.parse(savedUser), savedUserToken);
       } catch {
         setCurrentUser(null);
       }
     } else {
-      renderAuthUI();
-      refreshCustomerBookings();
+      setCurrentUser(null);
     }
 
-    // Restore admin session if unlocked in this tab
-    const savedPin = sessionStorage.getItem(STORAGE_KEYS.ADMIN_PIN);
-    if (savedPin) {
-      state.adminPin = savedPin;
+    // Restore admin session if valid token exists in this tab
+    const savedAdminToken = sessionStorage.getItem(STORAGE_KEYS.ADMIN_TOKEN);
+    if (savedAdminToken) {
+      state.adminToken = savedAdminToken;
       $('admin-pin-view').classList.add('hidden');
       $('admin-workspace-view').classList.remove('hidden');
       $('admin-lock-btn').classList.remove('hidden');

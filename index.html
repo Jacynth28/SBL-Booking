@@ -94,9 +94,9 @@
               <span class="status-tag">24×7 Dispatch</span>
             </div>
 
-            <form id="hero-track-form" class="hero-track-form">
+            <form id="hero-track-form" class="hero-track-form" novalidate>
               <label for="hero-docket-input" class="sr-only">Docket Number</label>
-              <input id="hero-docket-input" type="text" placeholder="Enter Docket No. (e.g. SBL2026120001)" required />
+              <input id="hero-docket-input" type="text" maxlength="40" placeholder="Enter Docket No. (e.g. SBL2026120001)" />
               <button type="submit" class="btn btn-accent">Track</button>
             </form>
 
@@ -189,32 +189,32 @@
                 <div class="form-grid-2">
                   <div class="field">
                     <label for="reg-name">Customer / Business Name *</label>
-                    <input id="reg-name" type="text" placeholder="e.g. M/s. ABC Traders" required />
+                    <input id="reg-name" type="text" minlength="2" maxlength="60" placeholder="e.g. M/s. ABC Traders" required />
                   </div>
                   <div class="field">
                     <label for="reg-phone">Mobile Number (10 digits) *</label>
-                    <input id="reg-phone" type="tel" maxlength="10" placeholder="e.g. 9876543210" required />
+                    <input id="reg-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" inputmode="numeric" placeholder="e.g. 9876543210" required />
                   </div>
                   <div class="field">
                     <label for="reg-email">Email Address *</label>
-                    <input id="reg-email" type="email" placeholder="name@company.com" required />
+                    <input id="reg-email" type="email" maxlength="120" placeholder="name@company.com" required />
                   </div>
                   <div class="field">
                     <label for="reg-password">Create Password *</label>
-                    <input id="reg-password" type="password" minlength="4" placeholder="Min 4 characters" required />
+                    <input id="reg-password" type="password" minlength="4" maxlength="100" placeholder="Min 4 characters" required />
                   </div>
                   <div class="field">
                     <label for="reg-city">City / Hub</label>
-                    <input id="reg-city" type="text" value="Patna" placeholder="e.g. Patna / Hajipur" />
+                    <input id="reg-city" type="text" maxlength="60" value="Patna" placeholder="e.g. Patna / Hajipur" />
                   </div>
                   <div class="field">
                     <label for="reg-gst">GST No. (Optional)</label>
-                    <input id="reg-gst" type="text" maxlength="15" placeholder="e.g. 10ABCDE1234F1Z5" />
+                    <input id="reg-gst" type="text" maxlength="15" pattern="(0[1-9]|[12][0-9]|3[0-8])[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]" placeholder="e.g. 10ABCDE1234F1Z5" />
                   </div>
                 </div>
                 <div class="field">
                   <label for="reg-address">Full Pickup Address *</label>
-                  <input id="reg-address" type="text" placeholder="Shop/Plot No., Road, Area, District, PIN" required />
+                  <input id="reg-address" type="text" minlength="10" maxlength="200" placeholder="Shop/Plot No., Road, Area, District, PIN" required />
                 </div>
                 <button type="submit" class="btn btn-primary btn-block">Register &amp; Continue to Booking</button>
               </form>
@@ -267,21 +267,21 @@
                   <h4>Shipper (Consignor)</h4>
                   <div class="field">
                     <label for="shipper-name">Shipper Name *</label>
-                    <input id="shipper-name" type="text" placeholder="Consignor / Business Name" required />
+                    <input id="shipper-name" type="text" minlength="2" maxlength="60" placeholder="Consignor / Business Name" required />
                   </div>
                   <div class="form-grid-2">
                     <div class="field">
                       <label for="shipper-phone">Phone *</label>
-                      <input id="shipper-phone" type="tel" maxlength="10" placeholder="10-digit mobile" required />
+                      <input id="shipper-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" inputmode="numeric" placeholder="10-digit mobile" required />
                     </div>
                     <div class="field">
                       <label for="shipper-gst">GST No. (Optional)</label>
-                      <input id="shipper-gst" type="text" maxlength="15" placeholder="10XXXXX..." />
+                      <input id="shipper-gst" type="text" maxlength="15" pattern="(0[1-9]|[12][0-9]|3[0-8])[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]" placeholder="10XXXXX..." />
                     </div>
                   </div>
                   <div class="field">
                     <label for="shipper-address">Pickup Address *</label>
-                    <textarea id="shipper-address" rows="2" placeholder="Full pickup address in Patna / Bihar" required></textarea>
+                    <textarea id="shipper-address" rows="2" minlength="10" maxlength="200" placeholder="Full pickup address in Patna / Bihar" required></textarea>
                   </div>
                 </div>
 
@@ -289,12 +289,12 @@
                   <h4>Consignee (Receiver)</h4>
                   <div class="field">
                     <label for="consignee-name">Consignee Name *</label>
-                    <input id="consignee-name" type="text" placeholder="Receiver / Firm Name" required />
+                    <input id="consignee-name" type="text" minlength="2" maxlength="60" placeholder="Receiver / Firm Name" required />
                   </div>
                   <div class="form-grid-2">
                     <div class="field">
                       <label for="consignee-phone">Receiver Phone *</label>
-                      <input id="consignee-phone" type="tel" maxlength="10" placeholder="10-digit mobile" required />
+                      <input id="consignee-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" inputmode="numeric" placeholder="10-digit mobile" required />
                     </div>
                     <div class="field">
                       <label for="consignee-hub">Destination Hub (Bihar) *</label>
@@ -322,7 +322,7 @@
                   <div class="form-grid-2">
                     <div class="field">
                       <label for="consignee-gst">Receiver GST (Optional)</label>
-                      <input id="consignee-gst" type="text" maxlength="15" placeholder="Optional" />
+                      <input id="consignee-gst" type="text" maxlength="15" pattern="(0[1-9]|[12][0-9]|3[0-8])[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]" placeholder="Optional (15-char GSTIN)" />
                     </div>
                     <div class="field">
                       <label for="booking-branch">Booking Branch</label>
@@ -334,7 +334,7 @@
                   </div>
                   <div class="field">
                     <label for="consignee-address">Delivery Address *</label>
-                    <textarea id="consignee-address" rows="2" placeholder="Full delivery address with PIN code" required></textarea>
+                    <textarea id="consignee-address" rows="2" minlength="10" maxlength="200" placeholder="Full delivery address with PIN code" required></textarea>
                   </div>
                 </div>
               </div>
@@ -382,6 +382,13 @@
                     <span>+ ₹800 for remote / off-hub locations</span>
                   </div>
                 </label>
+                <label class="check-card">
+                  <input type="checkbox" id="opt-rcm" />
+                  <div>
+                    <strong>GST Reverse Charge (RCM)</strong>
+                    <span>For GST-registered consignor (subject to CA review)</span>
+                  </div>
+                </label>
               </div>
 
               <div class="form-grid-2" style="margin-top: 16px;">
@@ -418,6 +425,14 @@
                   <span>Approx. Total Weight</span>
                   <strong id="sum-weight">0.00 Kg</strong>
                 </div>
+                <div class="sum-row muted">
+                  <span>Volumetric Wt (L×B×H÷5000)</span>
+                  <span id="sum-vol-weight">0.00 Kg</span>
+                </div>
+                <div class="sum-row">
+                  <span>Chargeable Weight</span>
+                  <strong id="sum-charge-weight">0.00 Kg</strong>
+                </div>
                 <div class="sum-row">
                   <span>Freight (<span id="sum-weight-calc">0</span> kg × ₹7)</span>
                   <strong id="sum-freight">₹0.00</strong>
@@ -439,13 +454,19 @@
                   <span>Sub Total</span>
                   <strong id="sum-subtotal">₹1,000.00</strong>
                 </div>
-                <div class="sum-row muted">
-                  <span>SGST (2.5%)</span>
-                  <span id="sum-sgst">₹25.00</span>
+                <div id="sum-tax-rows">
+                  <div class="sum-row muted">
+                    <span>SGST (2.5%)</span>
+                    <span id="sum-sgst">₹25.00</span>
+                  </div>
+                  <div class="sum-row muted">
+                    <span>CGST (2.5%)</span>
+                    <span id="sum-cgst">₹25.00</span>
+                  </div>
                 </div>
-                <div class="sum-row muted">
-                  <span>CGST (2.5%)</span>
-                  <span id="sum-cgst">₹25.00</span>
+                <div id="sum-rcm-note" class="sum-row muted hidden">
+                  <span>GST Mode</span>
+                  <span>Reverse Charge (RCM)</span>
                 </div>
                 <div class="sum-total">
                   <span>Estimated Grand Total</span>
@@ -475,7 +496,8 @@
         </div>
 
         <div class="track-search-bar">
-          <input id="track-page-input" type="text" placeholder="Search by Docket Number (e.g. SBL2026120001)" />
+          <label for="track-page-input" class="sr-only">Search by Docket Number</label>
+          <input id="track-page-input" type="text" maxlength="40" placeholder="Search by Docket Number (e.g. SBL2026120001)" />
           <button type="button" id="track-page-btn" class="btn btn-primary">Search Docket</button>
         </div>
 
@@ -587,13 +609,10 @@
           <h4>Owner Authentication</h4>
           <p>Enter your Owner Admin PIN to view monthly customer bookings, export reports, and enter pickup details (Actual Weight, LR No., Vehicle No.).</p>
           <form id="admin-pin-form" class="pin-form">
-            <input id="admin-pin-input" type="password" placeholder="Enter Owner PIN (e.g. SBL2026)" required />
+            <label for="admin-pin-input" class="sr-only">Owner Admin PIN</label>
+            <input id="admin-pin-input" type="password" autocomplete="current-password" placeholder="Enter Owner Admin PIN" required />
             <button type="submit" class="btn btn-accent">Unlock Panel</button>
           </form>
-          <div class="pin-hint">
-            <span>Demo Owner PIN: <code>SBL2026</code></span>
-            <button type="button" id="admin-demo-unlock" class="link-btn">Use Demo PIN</button>
-          </div>
         </div>
       </div>
 
@@ -613,16 +632,33 @@
               <option value="In Transit">In Transit</option>
               <option value="Out for Delivery">Out for Delivery</option>
               <option value="Delivered">Delivered</option>
+              <option value="Voided">Voided</option>
             </select>
           </div>
           <div class="control-group grow">
             <label for="admin-search-input">Search Customer / Docket</label>
-            <input id="admin-search-input" type="text" placeholder="Docket, customer, phone, hub..." />
+            <input id="admin-search-input" type="text" maxlength="60" placeholder="Docket, customer, phone, hub..." />
           </div>
-          <div class="control-actions">
+          <div class="control-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="admin-change-pin-toggle" class="btn btn-sm btn-outline-dark">Change PIN</button>
             <button type="button" id="admin-export-csv" class="btn btn-sm btn-secondary">Export CSV</button>
           </div>
         </div>
+
+        <form id="admin-change-pin-form" class="admin-change-pin-bar hidden">
+          <div class="control-group">
+            <label for="admin-cur-pin">Current PIN</label>
+            <input id="admin-cur-pin" type="password" autocomplete="current-password" required />
+          </div>
+          <div class="control-group">
+            <label for="admin-new-pin">New PIN (min 6 chars)</label>
+            <input id="admin-new-pin" type="password" minlength="6" maxlength="64" autocomplete="new-password" required />
+          </div>
+          <div class="control-actions" style="display:flex;gap:8px;">
+            <button type="submit" class="btn btn-sm btn-primary">Save New PIN</button>
+            <button type="button" id="admin-change-pin-cancel" class="btn btn-sm btn-outline-dark">Cancel</button>
+          </div>
+        </form>
 
         <div class="admin-kpi-grid" id="admin-kpi-grid"></div>
 

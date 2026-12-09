@@ -25,8 +25,16 @@ const COMPANY = {
   odaCharge: 800,
   loadingCharge: 500,
   unloadingCharge: 500,
-  gstRate: 0.05,
-  adminPin: 'SBL2026'
+  gstRate: 0.05
+};
+
+const SECURITY_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://umvfqspksfdnnlxnfwry.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
 };
 
 const MIME_TYPES = {
@@ -47,7 +55,8 @@ function mapSupabaseError(message) {
     ['VALIDATION:', 400],
     ['CONFLICT:', 409],
     ['UNAUTHORIZED:', 401],
-    ['NOT_FOUND:', 404]
+    ['NOT_FOUND:', 404],
+    ['RATE_LIMIT:', 429]
   ];
   for (const [prefix, status] of rules) {
     if (raw.startsWith(prefix)) {
@@ -78,6 +87,7 @@ async function callSupabaseRpc(fnName, params = {}) {
 
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
+    ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
   });
@@ -152,12 +162,54 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, data);
     }
 
+    if (pathname === '/api/admin/logout' && req.method === 'POST') {
+      const body = await readBody(req);
+      const token = String(req.headers['x-admin-token'] || body.sessionToken || '').trim();
+      const data = await callSupabaseRpc('sbl_admin_logout', {
+        p_session_token: token
+      });
+      return sendJson(res, 200, data);
+    }
+
+    if (pathname === '/api/admin/change-pin' && req.method === 'POST') {
+      const body = await readBody(req);
+      const token = String(req.headers['x-admin-token'] || body.sessionToken || '').trim();
+      const data = await callSupabaseRpc('sbl_admin_change_pin', {
+        p_session_token: token,
+        p_current_pin: String(body.currentPin || '').trim(),
+        p_new_pin: String(body.newPin || '').trim()
+      });
+      return sendJson(res, 200, data);
+    }
+
+    if (pathname === '/api/admin/void' && req.method === 'POST') {
+      const body = await readBody(req);
+      const token = String(req.headers['x-admin-token'] || body.sessionToken || '').trim();
+      const data = await callSupabaseRpc('sbl_admin_void_booking', {
+        p_session_token: token,
+        p_docket_no: String(body.docketNo || '').trim().toUpperCase(),
+        p_reason: String(body.reason || '').trim()
+      });
+      return sendJson(res, 200, data);
+    }
+
+    if (pathname === '/api/bookings/track-verified' && req.method === 'POST') {
+      const body = await readBody(req);
+      const data = await callSupabaseRpc('sbl_track_docket_verified', {
+        p_docket_no: String(body.docketNo || '').trim().toUpperCase(),
+        p_phone_last4: String(body.phoneLast4 || '').trim(),
+        p_session_token: String(req.headers['x-user-token'] || body.sessionToken || '').trim(),
+        p_admin_token: String(req.headers['x-admin-token'] || body.adminToken || '').trim()
+      });
+      return sendJson(res, 200, data);
+    }
+
     if (pathname === '/api/bookings' && req.method === 'GET') {
       const scope = urlObj.searchParams.get('scope');
-      const pin = urlObj.searchParams.get('pin');
       const month = urlObj.searchParams.get('month');
-      const userId = urlObj.searchParams.get('userId');
       const docket = urlObj.searchParams.get('docket');
+      const adminToken = String(req.headers['x-admin-token'] || urlObj.searchParams.get('sessionToken') || '').trim();
+      const userToken = String(req.headers['x-user-token'] || urlObj.searchParams.get('userToken') || '').trim();
 
       if (docket) {
         const data = await callSupabaseRpc('sbl_track_docket', {
@@ -168,26 +220,27 @@ const server = http.createServer(async (req, res) => {
 
       if (scope === 'admin') {
         const data = await callSupabaseRpc('sbl_admin_get_bookings', {
-          p_pin: String(pin || '').trim(),
+          p_session_token: adminToken,
           p_month: month || 'ALL'
         });
         return sendJson(res, 200, data);
       }
 
-      if (userId) {
+      if (userToken) {
         const data = await callSupabaseRpc('sbl_get_user_bookings', {
-          p_user_id: userId
+          p_session_token: userToken
         });
         return sendJson(res, 200, data);
       }
 
-      return sendJson(res, 400, { error: 'Specify userId, docket, or admin scope.' });
+      return sendJson(res, 400, { error: 'Specify docket, user session token, or admin scope.' });
     }
 
     if (pathname === '/api/bookings' && req.method === 'POST') {
       const body = await readBody(req);
+      const sessionToken = String(req.headers['x-user-token'] || body.sessionToken || '').trim();
       const data = await callSupabaseRpc('sbl_create_booking', {
-        p_payload: body
+        p_payload: { ...body, sessionToken }
       });
       return sendJson(res, 201, data);
     }
@@ -195,9 +248,10 @@ const server = http.createServer(async (req, res) => {
     if (pathname.startsWith('/api/bookings/') && req.method === 'PATCH') {
       const docketParam = decodeURIComponent(pathname.replace('/api/bookings/', '')).trim().toUpperCase();
       const body = await readBody(req);
+      const sessionToken = String(req.headers['x-admin-token'] || body.sessionToken || '').trim();
       const data = await callSupabaseRpc('sbl_admin_update_booking', {
         p_docket_no: docketParam,
-        p_payload: body
+        p_payload: { ...body, sessionToken }
       });
       return sendJson(res, 200, data);
     }
@@ -205,16 +259,21 @@ const server = http.createServer(async (req, res) => {
     // Static file serving
     let filePath = pathname === '/' ? '/index.html' : pathname;
     filePath = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
+    const blockedStatic = ['/server.js', '/vercel.json', '/.gitignore', '/data'];
+    if (blockedStatic.some((p) => filePath.replace(/\\/g, '/').toLowerCase().startsWith(p))) {
+      res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Not found');
+    }
     const fullPath = path.join(ROOT_DIR, filePath);
 
     if (!fullPath.startsWith(ROOT_DIR) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Not found');
     }
 
     const ext = path.extname(fullPath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': contentType });
+    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': contentType });
     fs.createReadStream(fullPath).pipe(res);
   } catch (err) {
     console.error('Server error:', err);
