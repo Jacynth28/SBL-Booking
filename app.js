@@ -2012,19 +2012,64 @@
   function exportMonthlyCsv() {
     const month = $('admin-month-select').value || getCurrentMonthKey();
     const dateFilter = $('admin-date-filter')?.value || '';
+    const statusFilter = $('admin-status-filter')?.value || 'ALL';
     const cycleFilter = $('admin-cycle-filter')?.value || 'ALL';
+    const query = ($('admin-search-input')?.value || '').trim().toLowerCase();
+
     let rows = month === 'ALL'
-      ? state.adminBookings
+      ? [...state.adminBookings]
       : state.adminBookings.filter((b) => b.bookingMonth === month);
+    if (statusFilter === 'PENDING_PICKUP') {
+      rows = rows.filter((b) => String(b.status).toLowerCase().includes('booked'));
+    } else if (statusFilter !== 'ALL') {
+      rows = rows.filter((b) => b.status === statusFilter);
+    }
     if (dateFilter) {
       rows = rows.filter((b) => getLocalDateKey(b.createdAt) === dateFilter);
     }
     if (cycleFilter !== 'ALL') {
       rows = rows.filter((b) => getBookingBillingCycle(b) === cycleFilter);
     }
+    if (query) {
+      rows = rows.filter((b) => {
+        const hay = `${b.docketNo} ${b.consignor?.name} ${b.consignor?.phone} ${b.consignee?.name} ${b.consignee?.destinationHub} ${b.lrNo} ${b.vehicleNo} ${b.driverName} ${b.assignedBy} ${b.bookedBy}`.toLowerCase();
+        return hay.includes(query);
+      });
+    }
 
     if (rows.length === 0) {
       showToast('No bookings match the selected filters to export.', true);
+      return;
+    }
+
+    const periodLabel = dateFilter
+      ? `${dateFilter} (${formatMonthLabel(month)})`
+      : formatMonthLabel(month);
+    const fileTag = dateFilter || month || 'ALL';
+
+    if (window.SblExcelExport && typeof window.SblExcelExport.buildReportWorkbook === 'function') {
+      const bytes = window.SblExcelExport.buildReportWorkbook({
+        bookings: rows,
+        allBookings: state.adminBookings,
+        periodLabel,
+        generatedAtText: formatDateTime(new Date().toISOString()),
+        formatDateTime,
+        formatDateOnly,
+        getLocalDateKey,
+        getBillingCycle: getBookingBillingCycle,
+        computePricing,
+        roundMoney
+      });
+      const blob = new Blob([bytes], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SBL-Operations-Report-${fileTag}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported crisp 4-sheet Excel (.xlsx) report (${rows.length} bookings).`);
       return;
     }
 
@@ -2082,10 +2127,10 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `SBL-Bookings-${dateFilter || month}.csv`;
+    a.download = `SBL-Bookings-${fileTag}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} bookings for ${dateFilter || formatMonthLabel(month)}.`);
+    showToast(`Exported ${rows.length} bookings for ${periodLabel}.`);
   }
 
   function wipeAdminState() {
