@@ -2255,11 +2255,32 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
-.pickup-editor {
-  background: #fffbeb;
-  border: 1.5px solid #f59e0b;
-  border-radius: 14px;
+.pickup-editor-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 990;
+  background: rgba(10, 22, 40, 0.72);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 16px;
+}
+
+.pickup-editor-modal.hidden {
+  display: none !important;
+}
+
+.pickup-editor-sheet {
+  width: 100%;
+  max-width: 1080px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #fffbeb;
+  border: 2px solid #f59e0b;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 }
 
 .pickup-editor-head {

@@ -1162,6 +1162,7 @@
             </div>
           </div>
           <div class="dd-quick-actions no-print">
+            ${state.adminToken && b.status !== 'Voided' ? `<button type="button" class="btn btn-sm btn-accent js-open-edit-from-doc" data-docket="${escapeHtml(b.docketNo)}">Edit Docket / Vehicle &amp; Pickup</button>` : ''}
             <button type="button" class="btn btn-sm btn-primary js-switch-doc" data-mode="docket">Customer Booking Confirmation</button>
             <button type="button" class="btn btn-sm btn-outline-dark js-switch-doc" data-mode="invoice">Tax Invoice / Bill</button>
           </div>
@@ -1263,6 +1264,15 @@
         if (state.activeDocBooking) openDocumentModal(state.activeDocBooking, btn.dataset.mode);
       });
     });
+    area.querySelectorAll('.js-open-edit-from-doc').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openPickupEditor(btn.dataset.docket);
+      });
+    });
+    const docEditBtn = $('docket-edit-btn');
+    if (docEditBtn) {
+      docEditBtn.classList.toggle('hidden', !(state.adminToken && booking.status !== 'Voided'));
+    }
     $('docket-modal').classList.remove('hidden');
   }
 
@@ -1684,6 +1694,7 @@
             <div>Veh: <strong>${escapeHtml(b.vehicleNo || 'Not Assigned')}</strong></div>
             <small>Driver: ${escapeHtml(b.driverName || '—')}${b.driverPhone ? ` (${escapeHtml(b.driverPhone)})` : ''} | LR: ${escapeHtml(b.lrNo || '—')}</small><br/>
             <small style="color:#0b3d91;">Assigned By: <strong>${escapeHtml(b.assignedBy || '—')}</strong></small>
+            ${b.status !== 'Voided' ? `<div style="margin-top:5px;"><button type="button" class="btn btn-xs ${b.vehicleNo ? 'btn-outline-dark' : 'btn-accent'} js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">${b.vehicleNo ? 'Edit Vehicle / Driver' : '+ Feed Vehicle &amp; Pickup'}</button></div>` : ''}
           </td>
           <td>
             <strong>${formatINR(p.grandTotal)}</strong><br/>
@@ -1701,7 +1712,7 @@
           </td>
           <td>
             <div class="admin-row-actions">
-              <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">${curStatusIdx === 0 ? 'Confirm Pickup / Edit' : 'Edit Details'}</button>
+              <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">Edit Docket / Pickup</button>
               <button type="button" class="btn btn-xs btn-secondary js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="docket">Customer Copy</button>
               <button type="button" class="btn btn-xs btn-outline-dark js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="invoice">Tax Invoice</button>
               <button type="button" class="btn btn-xs btn-danger-outline js-admin-delete" data-docket="${escapeHtml(b.docketNo)}">Delete</button>
@@ -1784,18 +1795,19 @@
 
     editor.classList.remove('hidden');
     editor.innerHTML = `
+      <div class="pickup-editor-sheet">
       <div class="pickup-editor-head">
         <div>
           <strong>Edit Docket, Confirm Pickup &amp; Feed Dispatch Details — <code>${escapeHtml(b.docketNo)}</code></strong>
           <div style="font-size:0.8rem;color:#78350f;">
             Customer: ${escapeHtml(b.consignor.name)} → ${escapeHtml(b.consignee.name)} (${escapeHtml(b.consignee.destinationHub)})
-            ${ratesLocked ? ' • <strong>Rates &amp; weight locked after delivery</strong>' : ' • <strong>Owner can feed/edit weight, vehicle, driver &amp; E-Way Bill details</strong>'}
+            ${ratesLocked ? ' • <strong>Rates &amp; weight locked after delivery (Vehicle/Driver still editable)</strong>' : ' • <strong>Owner can feed/edit weight, vehicle, driver &amp; E-Way Bill details</strong>'}
           </div>
         </div>
-        <button type="button" id="close-pickup-editor" class="btn btn-xs btn-outline-dark">Cancel</button>
+        <button type="button" id="close-pickup-editor" class="btn btn-xs btn-outline-dark">Close</button>
       </div>
 
-      <form id="pickup-update-form">
+      <form id="pickup-update-form" novalidate>
         <div class="pickup-confirm-strip ${isPendingPickup ? 'pending' : ''}">
           <div>
             <strong>${isPendingPickup ? 'Step 1: Confirm Shipment Pickup from Client' : 'Pickup Confirmed'}</strong>
@@ -1822,7 +1834,7 @@
           </div>
           <div class="field">
             <label for="pk-vehicle">Vehicle No.</label>
-            <input id="pk-vehicle" type="text" maxlength="15" pattern="^[A-Za-z]{2}[0-9]{2}[A-Za-z]{1,3}[0-9]{4}$" value="${escapeHtml(b.vehicleNo || '')}" placeholder="e.g. BR01GC4280" />
+            <input id="pk-vehicle" type="text" maxlength="18" value="${escapeHtml(b.vehicleNo || '')}" placeholder="e.g. BR01GC4280" />
           </div>
           <div class="field">
             <label for="pk-driver">Driver Name</label>
@@ -1960,6 +1972,7 @@
           <button type="submit" class="btn btn-sm btn-primary">${isPendingPickup ? 'Confirm Pickup &amp; Save All Details' : 'Save Updated Details &amp; Recalculate Bill'}</button>
         </div>
       </form>
+      </div>
     `;
 
     const hubSel = $('pk-dest-hub');
@@ -1978,6 +1991,13 @@
       editor.innerHTML = '';
       state.editingDocket = null;
     });
+    editor.onclick = (ev) => {
+      if (ev.target === editor) {
+        editor.classList.add('hidden');
+        editor.innerHTML = '';
+        state.editingDocket = null;
+      }
+    };
 
     $('pk-confirm-pickup')?.addEventListener('change', () => {
       const st = $('pk-status');
@@ -2051,8 +2071,8 @@
       e.preventDefault();
       const actualWeight = Number($('pk-actual-wt').value);
       const ratePerKg = Number($('pk-rate').value);
-      const vehicleNo = $('pk-vehicle').value.trim().toUpperCase();
-      const driverPhone = $('pk-driver-phone').value.trim();
+      const vehicleNo = $('pk-vehicle').value.replace(/[\s-]+/g, '').toUpperCase();
+      const driverPhone = $('pk-driver-phone').value.replace(/[\s-]+/g, '').trim();
       const declaredValue = Math.max(0, Number($('pk-shipment-val').value || 0));
       const ewayBillNo = $('pk-eway-no').value.replace(/\s+/g, '').trim();
       const ewayBillRequired = declaredValue > 50000 || Boolean($('pk-eway-req')?.checked) || ewayBillNo !== '';
@@ -2061,21 +2081,32 @@
       const loadingPersons = includeLoading ? Number($('pk-load-persons')?.value || 1) : 0;
       const unloadingPersons = includeUnloading ? Number($('pk-unload-persons')?.value || 1) : 0;
 
-      if (!Number.isFinite(actualWeight) || actualWeight < 0.1 || actualWeight > 50000) {
-        showToast('Actual weight must be between 0.1 and 50,000 kg.', true);
-        return;
-      }
-      if (!Number.isFinite(ratePerKg) || ratePerKg < 3 || ratePerKg > 30) {
-        showToast('Rate per kg must be between ₹3 and ₹30.', true);
-        return;
-      }
-      if (includeLoading && (!Number.isInteger(loadingPersons) || loadingPersons < 1 || loadingPersons > 50)) {
-        showToast('Loading persons must be between 1 and 50.', true);
-        return;
-      }
-      if (includeUnloading && (!Number.isInteger(unloadingPersons) || unloadingPersons < 1 || unloadingPersons > 50)) {
-        showToast('Unloading persons must be between 1 and 50.', true);
-        return;
+      const consignorName = VALIDATORS.stripTags($('pk-consignor-name').value);
+      const consignorPhone = $('pk-consignor-phone').value.replace(/[\s-]+/g, '').trim();
+      const consignorGst = $('pk-consignor-gst').value.trim().toUpperCase();
+      const consignorAddress = VALIDATORS.stripTags($('pk-consignor-addr').value);
+      const consigneeName = VALIDATORS.stripTags($('pk-consignee-name').value);
+      const consigneePhone = $('pk-consignee-phone').value.replace(/[\s-]+/g, '').trim();
+      const consigneeGst = $('pk-consignee-gst').value.trim().toUpperCase();
+      const consigneeAddress = VALIDATORS.stripTags($('pk-consignee-addr').value);
+
+      if (!ratesLocked) {
+        if (!Number.isFinite(actualWeight) || actualWeight < 0.1 || actualWeight > 50000) {
+          showToast('Actual weight must be between 0.1 and 50,000 kg.', true);
+          return;
+        }
+        if (!Number.isFinite(ratePerKg) || ratePerKg < 3 || ratePerKg > 30) {
+          showToast('Rate per kg must be between ₹3 and ₹30.', true);
+          return;
+        }
+        if (includeLoading && (!Number.isInteger(loadingPersons) || loadingPersons < 1 || loadingPersons > 50)) {
+          showToast('Loading persons must be between 1 and 50.', true);
+          return;
+        }
+        if (includeUnloading && (!Number.isInteger(unloadingPersons) || unloadingPersons < 1 || unloadingPersons > 50)) {
+          showToast('Unloading persons must be between 1 and 50.', true);
+          return;
+        }
       }
       if (vehicleNo && !VALIDATORS.isValidVehicle(vehicleNo)) {
         showToast('Vehicle No. must match Indian plate format (e.g. BR01GC4280).', true);
@@ -2089,48 +2120,68 @@
         showToast('E-Way Bill No. must be a 12-digit number.', true);
         return;
       }
+      if (!VALIDATORS.isValidName(consignorName) || !VALIDATORS.isValidName(consigneeName)) {
+        showToast('Consignor and Consignee names must be 2–60 valid characters.', true);
+        return;
+      }
+      if (!VALIDATORS.isValidPhone(consignorPhone) || !VALIDATORS.isValidPhone(consigneePhone)) {
+        showToast('Consignor and Consignee mobile numbers must be 10-digit Indian numbers.', true);
+        return;
+      }
+      if (!VALIDATORS.isValidGstin(consignorGst) || !VALIDATORS.isValidGstin(consigneeGst)) {
+        showToast('Invalid 15-character GSTIN format.', true);
+        return;
+      }
+
+      const payload = {
+        confirmPickup: Boolean($('pk-confirm-pickup')?.checked),
+        declaredValue,
+        ewayBillRequired,
+        ewayBillNo,
+        lrNo: $('pk-lr').value.trim(),
+        vehicleNo,
+        mode: $('pk-mode').value,
+        driverName: $('pk-driver').value.trim(),
+        driverPhone,
+        assignedBy: $('pk-assigned-by').value.trim(),
+        consignorName,
+        consignorPhone,
+        consignorGst,
+        consignorAddress,
+        consigneeName,
+        consigneePhone,
+        consigneeGst,
+        destinationHub: $('pk-dest-hub').value,
+        consigneeAddress,
+        deliveryBranch: $('pk-del-branch').value.trim(),
+        estDelivery: $('pk-est').value.trim(),
+        basis: $('pk-basis').value,
+        billingCycle: $('pk-cycle').value,
+        status: $('pk-status').value,
+        pickupNotes: $('pk-notes').value.trim()
+      };
+      if (!ratesLocked) {
+        payload.actualWeight = actualWeight;
+        payload.ratePerKg = ratePerKg;
+        payload.includeLoading = includeLoading;
+        payload.includeUnloading = includeUnloading;
+        payload.loadingPersons = loadingPersons;
+        payload.unloadingPersons = unloadingPersons;
+        payload.includeOda = $('pk-oda').checked;
+        payload.rcmApplicable = Boolean($('pk-rcm')?.checked);
+      }
 
       try {
-        const res = await updateBookingPickup(docketNo, {
-          confirmPickup: Boolean($('pk-confirm-pickup')?.checked),
-          actualWeight,
-          ratePerKg,
-          declaredValue,
-          ewayBillRequired,
-          ewayBillNo,
-          lrNo: $('pk-lr').value.trim(),
-          vehicleNo,
-          mode: $('pk-mode').value,
-          driverName: $('pk-driver').value.trim(),
-          driverPhone,
-          assignedBy: $('pk-assigned-by').value.trim(),
-          consignorName: VALIDATORS.stripTags($('pk-consignor-name').value),
-          consignorPhone: $('pk-consignor-phone').value.trim(),
-          consignorGst: $('pk-consignor-gst').value.trim().toUpperCase(),
-          consignorAddress: VALIDATORS.stripTags($('pk-consignor-addr').value),
-          consigneeName: VALIDATORS.stripTags($('pk-consignee-name').value),
-          consigneePhone: $('pk-consignee-phone').value.trim(),
-          consigneeGst: $('pk-consignee-gst').value.trim().toUpperCase(),
-          destinationHub: $('pk-dest-hub').value,
-          consigneeAddress: VALIDATORS.stripTags($('pk-consignee-addr').value),
-          deliveryBranch: $('pk-del-branch').value.trim(),
-          estDelivery: $('pk-est').value.trim(),
-          basis: $('pk-basis').value,
-          billingCycle: $('pk-cycle').value,
-          status: $('pk-status').value,
-          includeLoading,
-          includeUnloading,
-          loadingPersons,
-          unloadingPersons,
-          includeOda: $('pk-oda').checked,
-          rcmApplicable: Boolean($('pk-rcm')?.checked),
-          pickupNotes: $('pk-notes').value.trim()
-        });
+        const res = await updateBookingPickup(docketNo, payload);
         showToast(`Updated docket ${res.booking.docketNo} (${res.booking.status})`);
         editor.classList.add('hidden');
         editor.innerHTML = '';
+        state.editingDocket = null;
         await loadAdminBookings();
         refreshCustomerBookings();
+        if (!$('docket-modal')?.classList.contains('hidden') && state.activeDocBooking?.docketNo === res.booking.docketNo) {
+          openDocumentModal(res.booking, state.activeDocMode || 'all');
+        }
       } catch (err) {
         showToast(err.message, true);
       }
@@ -2552,6 +2603,9 @@
     $('tab-invoice-copy').addEventListener('click', () => {
       if (state.activeDocBooking) openDocumentModal(state.activeDocBooking, 'invoice');
     });
+    $('docket-edit-btn')?.addEventListener('click', () => {
+      if (state.activeDocBooking) openPickupEditor(state.activeDocBooking.docketNo);
+    });
     $('print-doc-btn').addEventListener('click', () => window.print());
     $('close-docket-modal').addEventListener('click', () => $('docket-modal').classList.add('hidden'));
     $('docket-modal').addEventListener('click', (e) => {
@@ -2588,7 +2642,20 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !$('admin-modal')?.classList.contains('hidden')) {
+      if (e.key !== 'Escape') return;
+      const pk = $('admin-pickup-editor');
+      if (pk && !pk.classList.contains('hidden')) {
+        pk.classList.add('hidden');
+        pk.innerHTML = '';
+        state.editingDocket = null;
+        return;
+      }
+      const dm = $('docket-modal');
+      if (dm && !dm.classList.contains('hidden')) {
+        dm.classList.add('hidden');
+        return;
+      }
+      if (!$('admin-modal')?.classList.contains('hidden')) {
         setAdminModalOpen(false);
       }
     });

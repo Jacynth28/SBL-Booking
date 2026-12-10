@@ -631,6 +631,7 @@
           <button type="button" id="tab-invoice-copy" class="doc-tab">Tax Invoice / Bill</button>
         </div>
         <div class="toolbar-actions">
+          <button type="button" id="docket-edit-btn" class="btn btn-sm btn-accent hidden">Edit Docket / Vehicle &amp; Pickup</button>
           <button type="button" id="print-doc-btn" class="btn btn-primary btn-sm">
             Print / Save PDF
           </button>
@@ -782,8 +783,8 @@
           </div>
         </div>
 
-        <!-- Pickup & Vehicle Assignment Edit Subpanel -->
-        <div id="admin-pickup-editor" class="pickup-editor hidden"></div>
+        <!-- Pickup, Docket & Vehicle Assignment Edit Modal -->
+        <div id="admin-pickup-editor" class="pickup-editor-modal hidden" role="dialog" aria-modal="true" aria-label="Edit Docket, Pickup &amp; Vehicle Details"></div>
 
         <!-- Total Dockets Bar -->
         <div class="admin-dockets-bar">
