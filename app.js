@@ -1220,11 +1220,29 @@
   function openDocumentModal(booking, mode = 'docket') {
     state.activeDocBooking = booking;
     state.activeDocMode = mode;
+    $('tab-docket-all')?.classList.toggle('active', mode === 'all');
     $('tab-docket-details')?.classList.toggle('active', mode === 'details');
     $('tab-docket-copy').classList.toggle('active', mode === 'docket');
     $('tab-invoice-copy').classList.toggle('active', mode === 'invoice');
     const area = $('printable-document-area');
-    if (mode === 'details') {
+    if (mode === 'all') {
+      area.innerHTML = `
+        <div class="doc-complete-pack">
+          <div>
+            <div class="doc-pack-section-banner no-print">1. Complete Customer &amp; Shipment Details</div>
+            ${renderDocketDetailsHtml(booking)}
+          </div>
+          <div class="doc-pack-page-break">
+            <div class="doc-pack-section-banner no-print">2. Booking Challan / Customer Copy (Confirmation Docket)</div>
+            ${renderDocketHtml(booking)}
+          </div>
+          <div class="doc-pack-page-break">
+            <div class="doc-pack-section-banner no-print">3. Tax Invoice / Consignment Bill</div>
+            ${renderInvoiceHtml(booking)}
+          </div>
+        </div>
+      `;
+    } else if (mode === 'details') {
       area.innerHTML = renderDocketDetailsHtml(booking);
     } else if (mode === 'invoice') {
       area.innerHTML = renderInvoiceHtml(booking);
@@ -1582,9 +1600,11 @@
         periodCount: 0,
         monthlyCount: 0,
         perDayCount: 0,
-        totalBilled: 0
+        totalBilled: 0,
+        dockets: []
       };
       cur.periodCount += 1;
+      cur.dockets.push(b.docketNo);
       if (getBookingBillingCycle(b) === 'Monthly') cur.monthlyCount += 1;
       else cur.perDayCount += 1;
       cur.totalBilled += Number((b.pricing || computePricing(b)).grandTotal || 0);
@@ -1606,16 +1626,28 @@
             const cycleLabel = c.monthlyCount > 0 && c.perDayCount > 0
               ? 'Mixed (Monthly & Per-Day)'
               : c.monthlyCount > 0 ? 'Monthly Billing' : 'Per-Day / One-Time';
+            const docketPills = c.dockets
+              .map((dn) => `<button type="button" class="docket-link-btn compact js-client-doc" data-docket="${escapeHtml(dn)}" title="Click to open Customer Details, Booking Challan &amp; Tax Invoice"><code>${escapeHtml(dn)}</code></button>`)
+              .join('');
             return `
             <tr>
               <td><strong>${escapeHtml(c.name)}</strong><br/><small>${escapeHtml(c.phone)}</small></td>
               <td><span class="cust-type-pill ${isRepeat ? 'cust-repeat' : 'cust-onetime'}">${isRepeat ? `Repeat (${c.totalAllTime})` : '1-Time'}</span></td>
               <td>${escapeHtml(cycleLabel)}</td>
-              <td><strong>${c.periodCount}</strong></td>
+              <td>
+                <strong>${c.periodCount}</strong>
+                <div class="client-dockets-wrap">${docketPills}</div>
+              </td>
               <td><strong>${formatINR(c.totalBilled)}</strong></td>
             </tr>`;
           })
           .join('');
+        clientsTbody.querySelectorAll('.js-client-doc').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const found = state.adminBookings.find((x) => x.docketNo === btn.dataset.docket);
+            if (found) openDocumentModal(found, 'all');
+          });
+        });
       }
     }
 
@@ -1640,7 +1672,7 @@
         return `
         <tr>
           <td>
-            <button type="button" class="docket-link-btn js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="details" title="Click to open Docket Details, Customer Copy &amp; Tax Invoice"><code>${escapeHtml(b.docketNo)}</code></button><br/>
+            <button type="button" class="docket-link-btn js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="all" title="Click to view Full Customer Details, Booking Challan / Customer Copy &amp; Tax Invoice"><code>${escapeHtml(b.docketNo)}</code></button><br/>
             <small>${formatDateTime(b.createdAt)}</small><br/>
             <small style="color:#475569;">By: ${escapeHtml(b.bookedBy || 'Customer (Self)')}</small>
           </td>
@@ -2313,6 +2345,9 @@
     });
 
     // Printable Modal Controls
+    $('tab-docket-all')?.addEventListener('click', () => {
+      if (state.activeDocBooking) openDocumentModal(state.activeDocBooking, 'all');
+    });
     $('tab-docket-details')?.addEventListener('click', () => {
       if (state.activeDocBooking) openDocumentModal(state.activeDocBooking, 'details');
     });
