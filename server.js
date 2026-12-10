@@ -204,6 +204,24 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, data);
     }
 
+    if (pathname === '/api/admin/clients' && req.method === 'GET') {
+      const token = String(req.headers['x-admin-token'] || urlObj.searchParams.get('sessionToken') || '').trim();
+      const data = await callSupabaseRpc('sbl_admin_get_clients', {
+        p_session_token: token
+      });
+      return sendJson(res, 200, data);
+    }
+
+    if (pathname === '/api/admin/book-on-behalf' && req.method === 'POST') {
+      const body = await readBody(req);
+      const token = String(req.headers['x-admin-token'] || body.sessionToken || '').trim();
+      const data = await callSupabaseRpc('sbl_admin_create_booking_on_behalf', {
+        p_session_token: token,
+        p_payload: body
+      });
+      return sendJson(res, 201, data);
+    }
+
     if (pathname === '/api/bookings/track-verified' && req.method === 'POST') {
       const body = await readBody(req);
       const data = await callSupabaseRpc('sbl_track_docket_verified', {

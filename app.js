@@ -43,6 +43,7 @@
     userToken: null,
     adminToken: null,
     adminBookings: [],
+    adminClients: [],
     customerBookings: [],
     goodsItems: [
       { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', approxWeight: '' }
@@ -99,6 +100,16 @@
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const yyyy = d.getFullYear();
     return `${dd}-${mm}-${yyyy}`;
+  }
+
+  function getLocalDateKey(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   }
 
   function getCurrentMonthKey() {
@@ -563,6 +574,37 @@
         p_session_token: state.adminToken,
         p_docket_no: docketNo.trim().toUpperCase(),
         p_reason: reason
+      });
+    }
+  }
+
+  async function fetchAdminClients(sessionToken) {
+    try {
+      const data = await apiRequest('/api/admin/clients', {
+        headers: { 'x-admin-token': sessionToken }
+      });
+      return data.clients || [];
+    } catch (err) {
+      if (!isServerUnavailable(err)) throw err;
+      const data = await supabaseRpc('sbl_admin_get_clients', {
+        p_session_token: String(sessionToken || '').trim()
+      });
+      return data.clients || [];
+    }
+  }
+
+  async function createBookingOnBehalf(payload) {
+    try {
+      return await apiRequest('/api/admin/book-on-behalf', {
+        method: 'POST',
+        headers: { 'x-admin-token': state.adminToken },
+        body: JSON.stringify(payload)
+      });
+    } catch (err) {
+      if (!isServerUnavailable(err)) throw err;
+      return await supabaseRpc('sbl_admin_create_booking_on_behalf', {
+        p_session_token: state.adminToken,
+        p_payload: payload
       });
     }
   }
@@ -1218,8 +1260,26 @@
   }
 
   // =========================================================
-  // Bottom-Right Owner Admin Panel
+  // Full-Page Owner Admin Portal & Analytics
   // =========================================================
+  function populateStaffDistrictOptions() {
+    const src = $('consignee-hub');
+    const dst = $('sb-consignee-hub');
+    if (src && dst) {
+      dst.innerHTML = src.innerHTML;
+      dst.value = 'Patna';
+    }
+  }
+
+  function populateAdminClientsDropdown(clients = []) {
+    const sel = $('sb-client-select');
+    if (!sel) return;
+    sel.innerHTML = [
+      '<option value="">-- New / Walk-in Client --</option>',
+      ...clients.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`)
+    ].join('');
+  }
+
   function populateAdminMonths(bookings = []) {
     const select = $('admin-month-select');
     const prev = select.value || getCurrentMonthKey();
@@ -1242,47 +1302,172 @@
     }
   }
 
+  function getBookingBillingCycle(b) {
+    if (b.billingCycle === 'Monthly' || b.billingCycle === 'Per-Day / One-Time') return b.billingCycle;
+    return b.basis === 'To Be Billed' ? 'Monthly' : 'Per-Day / One-Time';
+  }
+
   function renderAdminDashboard() {
     const month = $('admin-month-select').value || getCurrentMonthKey();
+    const dateFilter = $('admin-date-filter')?.value || '';
     const statusFilter = $('admin-status-filter').value;
+    const cycleFilter = $('admin-cycle-filter')?.value || 'ALL';
     const query = $('admin-search-input').value.trim().toLowerCase();
 
-    let rows = [...state.adminBookings];
+    // Global customer booking counts (across all active bookings to identify Repeat vs 1-Time)
+    const activeAll = state.adminBookings.filter((b) => String(b.status) !== 'Voided');
+    const clientAllCounts = new Map();
+    activeAll.forEach((b) => {
+      const key = b.userId || b.consignor?.phone || b.consignor?.name || 'unknown';
+      clientAllCounts.set(key, (clientAllCounts.get(key) || 0) + 1);
+    });
+
+    // Base rows for Month/Status/Cycle/Search (used for Day-by-Day breakdown)
+    let periodRows = [...state.adminBookings];
     if (month !== 'ALL') {
-      rows = rows.filter((b) => b.bookingMonth === month);
+      periodRows = periodRows.filter((b) => b.bookingMonth === month);
     }
     if (statusFilter === 'PENDING_PICKUP') {
-      rows = rows.filter((b) => String(b.status).toLowerCase().includes('booked'));
+      periodRows = periodRows.filter((b) => String(b.status).toLowerCase().includes('booked'));
     } else if (statusFilter !== 'ALL') {
-      rows = rows.filter((b) => b.status === statusFilter);
+      periodRows = periodRows.filter((b) => b.status === statusFilter);
+    }
+    if (cycleFilter !== 'ALL') {
+      periodRows = periodRows.filter((b) => getBookingBillingCycle(b) === cycleFilter);
     }
     if (query) {
-      rows = rows.filter((b) => {
-        const hay = `${b.docketNo} ${b.consignor?.name} ${b.consignor?.phone} ${b.consignee?.name} ${b.consignee?.destinationHub} ${b.lrNo} ${b.vehicleNo}`.toLowerCase();
+      periodRows = periodRows.filter((b) => {
+        const hay = `${b.docketNo} ${b.consignor?.name} ${b.consignor?.phone} ${b.consignee?.name} ${b.consignee?.destinationHub} ${b.lrNo} ${b.vehicleNo} ${b.driverName} ${b.assignedBy} ${b.bookedBy}`.toLowerCase();
         return hay.includes(query);
       });
     }
+
+    const rows = dateFilter
+      ? periodRows.filter((b) => getLocalDateKey(b.createdAt) === dateFilter)
+      : periodRows;
 
     const activeRows = rows.filter((b) => String(b.status) !== 'Voided');
     const totalRevenue = activeRows.reduce((s, b) => s + Number((b.pricing || computePricing(b)).grandTotal || 0), 0);
     const totalWeight = activeRows.reduce((s, b) => s + Number(b.actualWeight || b.approxWeight || 0), 0);
     const pendingPickups = activeRows.filter((b) => String(b.status).toLowerCase().includes('booked')).length;
 
+    const todayKey = getLocalDateKey(new Date().toISOString());
+    const todayRows = activeAll.filter((b) => getLocalDateKey(b.createdAt) === todayKey);
+    const todayRevenue = todayRows.reduce((s, b) => s + Number((b.pricing || computePricing(b)).grandTotal || 0), 0);
+
+    const monthlyPayRows = activeRows.filter((b) => getBookingBillingCycle(b) === 'Monthly');
+    const perDayPayRows = activeRows.filter((b) => getBookingBillingCycle(b) !== 'Monthly');
+    const monthlyPayTotal = monthlyPayRows.reduce((s, b) => s + Number((b.pricing || computePricing(b)).grandTotal || 0), 0);
+    const perDayPayTotal = perDayPayRows.reduce((s, b) => s + Number((b.pricing || computePricing(b)).grandTotal || 0), 0);
+
+    let repeatClientCount = 0;
+    let oneTimeClientCount = 0;
+    clientAllCounts.forEach((cnt) => {
+      if (cnt >= 2) repeatClientCount += 1;
+      else oneTimeClientCount += 1;
+    });
+
     const badge = $('admin-status-badge');
     if (badge) {
-      badge.textContent = `${activeRows.length} in ${month === 'ALL' ? 'All' : month} • ${pendingPickups} Pickup`;
+      badge.textContent = `${activeRows.length} in ${dateFilter || (month === 'ALL' ? 'All' : month)} • ${pendingPickups} Pickup`;
     }
 
     $('admin-kpi-grid').innerHTML = `
-      <div class="kpi-card"><span>Active Bookings (${formatMonthLabel(month)})</span><strong>${activeRows.length}</strong></div>
-      <div class="kpi-card"><span>Monthly Billing (incl. GST)</span><strong>${formatINR(totalRevenue)}</strong></div>
-      <div class="kpi-card"><span>Total Cargo Weight</span><strong>${totalWeight.toLocaleString('en-IN')} Kg</strong></div>
-      <div class="kpi-card"><span>Pending Pickup Verification</span><strong>${pendingPickups}</strong></div>
+      <div class="kpi-card"><span>Today's Bookings (${formatDateOnly(new Date().toISOString())})</span><strong>${todayRows.length}</strong><div style="font-size:0.74rem;color:#64748b;">${formatINR(todayRevenue)}</div></div>
+      <div class="kpi-card"><span>Filtered Bookings (${dateFilter || formatMonthLabel(month)})</span><strong>${activeRows.length}</strong><div style="font-size:0.74rem;color:#b45309;">${pendingPickups} Pending Pickup</div></div>
+      <div class="kpi-card"><span>Total Billing (incl. GST)</span><strong>${formatINR(totalRevenue)}</strong><div style="font-size:0.74rem;color:#64748b;">Cargo: ${totalWeight.toLocaleString('en-IN')} Kg</div></div>
+      <div class="kpi-card"><span>Monthly vs Per-Day Pay</span><strong>${formatINR(monthlyPayTotal)}</strong><div style="font-size:0.74rem;color:#64748b;">Per-Day/1-Time: ${formatINR(perDayPayTotal)}</div></div>
+      <div class="kpi-card"><span>Repeat Customers (2+ Trips)</span><strong style="color:#15803d;">${repeatClientCount}</strong><div style="font-size:0.74rem;color:#64748b;">${Math.round((repeatClientCount / Math.max(1, repeatClientCount + oneTimeClientCount)) * 100)}% of clients</div></div>
+      <div class="kpi-card"><span>1-Time Customers</span><strong>${oneTimeClientCount}</strong><div style="font-size:0.74rem;color:#64748b;">Total Clients: ${repeatClientCount + oneTimeClientCount}</div></div>
     `;
+
+    // Render Day-by-Day Bookings Breakdown
+    const dailyMap = new Map();
+    periodRows.filter((b) => String(b.status) !== 'Voided').forEach((b) => {
+      const dk = getLocalDateKey(b.createdAt);
+      if (!dk) return;
+      const cur = dailyMap.get(dk) || { date: dk, count: 0, weight: 0, total: 0 };
+      cur.count += 1;
+      cur.weight += Number(b.actualWeight || b.approxWeight || 0);
+      cur.total += Number((b.pricing || computePricing(b)).grandTotal || 0);
+      dailyMap.set(dk, cur);
+    });
+    const dailyList = Array.from(dailyMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+    const dailyTbody = $('admin-daily-tbody');
+    if (dailyTbody) {
+      if (dailyList.length === 0) {
+        dailyTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:12px;">No active bookings in this period.</td></tr>';
+      } else {
+        dailyTbody.innerHTML = dailyList
+          .map((d) => `
+          <tr>
+            <td><strong>${escapeHtml(d.date)}</strong>${d.date === todayKey ? ' <span class="cust-type-pill cust-repeat">Today</span>' : ''}</td>
+            <td><strong>${d.count}</strong></td>
+            <td>${d.weight.toLocaleString('en-IN')} kg</td>
+            <td><strong>${formatINR(d.total)}</strong></td>
+            <td><button type="button" class="btn btn-xs btn-outline-dark js-filter-day" data-date="${escapeHtml(d.date)}">${dateFilter === d.date ? 'Showing' : 'View Day'}</button></td>
+          </tr>`)
+          .join('');
+        dailyTbody.querySelectorAll('.js-filter-day').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if ($('admin-date-filter')) $('admin-date-filter').value = btn.dataset.date;
+            renderAdminDashboard();
+          });
+        });
+      }
+    }
+
+    // Render Client Payment & Repeat vs 1-Time Ledger
+    const clientLedger = new Map();
+    activeRows.forEach((b) => {
+      const key = b.userId || b.consignor?.phone || b.consignor?.name || 'unknown';
+      const cur = clientLedger.get(key) || {
+        name: b.consignor?.name || 'Unknown',
+        phone: b.consignor?.phone || '',
+        totalAllTime: clientAllCounts.get(key) || 1,
+        periodCount: 0,
+        monthlyCount: 0,
+        perDayCount: 0,
+        totalBilled: 0
+      };
+      cur.periodCount += 1;
+      if (getBookingBillingCycle(b) === 'Monthly') cur.monthlyCount += 1;
+      else cur.perDayCount += 1;
+      cur.totalBilled += Number((b.pricing || computePricing(b)).grandTotal || 0);
+      clientLedger.set(key, cur);
+    });
+    const clientSummaryEl = $('admin-client-summary-pills');
+    if (clientSummaryEl) {
+      clientSummaryEl.textContent = `Repeat Clients: ${repeatClientCount} • 1-Time Clients: ${oneTimeClientCount} • Monthly Billed: ${formatINR(monthlyPayTotal)} • Per-Day/1-Time: ${formatINR(perDayPayTotal)}`;
+    }
+    const clientsTbody = $('admin-clients-tbody');
+    if (clientsTbody) {
+      const clientsArr = Array.from(clientLedger.values()).sort((a, b) => b.totalBilled - a.totalBilled);
+      if (clientsArr.length === 0) {
+        clientsTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:12px;">No client activity in this filter.</td></tr>';
+      } else {
+        clientsTbody.innerHTML = clientsArr
+          .map((c) => {
+            const isRepeat = c.totalAllTime >= 2;
+            const cycleLabel = c.monthlyCount > 0 && c.perDayCount > 0
+              ? 'Mixed (Monthly & Per-Day)'
+              : c.monthlyCount > 0 ? 'Monthly Billing' : 'Per-Day / One-Time';
+            return `
+            <tr>
+              <td><strong>${escapeHtml(c.name)}</strong><br/><small>${escapeHtml(c.phone)}</small></td>
+              <td><span class="cust-type-pill ${isRepeat ? 'cust-repeat' : 'cust-onetime'}">${isRepeat ? `Repeat (${c.totalAllTime})` : '1-Time'}</span></td>
+              <td>${escapeHtml(cycleLabel)}</td>
+              <td><strong>${c.periodCount}</strong></td>
+              <td><strong>${formatINR(c.totalBilled)}</strong></td>
+            </tr>`;
+          })
+          .join('');
+      }
+    }
 
     const tbody = $('admin-bookings-tbody');
     if (rows.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:22px;">No customer bookings found for this month/filter.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:22px;">No customer bookings found for this date/month/filter.</td></tr>';
       return;
     }
 
@@ -1290,16 +1475,24 @@
       .map((b) => {
         const p = b.pricing || computePricing(b);
         const dims = (b.items || [])
-          .map((it) => `${escapeHtml(it.article)} (${it.length}×${it.breadth}×${it.height})`)
+          .map((it) => `${escapeHtml(it.article)} (${it.qty} ${escapeHtml(it.unit || 'Box')}, ${it.length}×${it.breadth}×${it.height})`)
           .join(', ');
+        const custKey = b.userId || b.consignor?.phone || b.consignor?.name || 'unknown';
+        const custCount = clientAllCounts.get(custKey) || 1;
+        const isRepeat = custCount >= 2;
+        const curStatusIdx = Math.max(0, STATUS_ORDER.indexOf(b.status));
+        const forwardStatuses = b.status === 'Voided' ? [] : STATUS_ORDER.slice(curStatusIdx);
+
         return `
         <tr>
           <td>
             <strong><code>${escapeHtml(b.docketNo)}</code></strong><br/>
-            <small>${formatDateTime(b.createdAt)}</small>
+            <small>${formatDateTime(b.createdAt)}</small><br/>
+            <small style="color:#475569;">By: ${escapeHtml(b.bookedBy || 'Customer (Self)')}</small>
           </td>
           <td>
-            <strong>${escapeHtml(b.consignor.name)}</strong><br/>
+            <strong>${escapeHtml(b.consignor.name)}</strong>
+            <span class="cust-type-pill ${isRepeat ? 'cust-repeat' : 'cust-onetime'}">${isRepeat ? `Repeat (${custCount})` : '1-Time'}</span><br/>
             <small>${escapeHtml(b.consignor.phone)}</small>
           </td>
           <td>
@@ -1311,17 +1504,26 @@
             <small>Approx: ${b.approxWeight} kg | Vol: ${Number(b.volumetricWeight || 0)} kg | Actual: ${b.actualWeight ? `<strong>${b.actualWeight} kg</strong>` : '<em>Pending</em>'}</small>
           </td>
           <td>
-            <div>LR: <strong>${escapeHtml(b.lrNo || '—')}</strong></div>
-            <small>Veh: ${escapeHtml(b.vehicleNo || '—')} (${escapeHtml(b.mode || 'Pending')})</small>
+            <div>Veh: <strong>${escapeHtml(b.vehicleNo || 'Not Assigned')}</strong></div>
+            <small>Driver: ${escapeHtml(b.driverName || '—')} | LR: ${escapeHtml(b.lrNo || '—')}</small><br/>
+            <small style="color:#0b3d91;">Assigned By: <strong>${escapeHtml(b.assignedBy || '—')}</strong></small>
           </td>
           <td>
             <strong>${formatINR(p.grandTotal)}</strong><br/>
-            <small>${escapeHtml(b.basis)}</small>
+            <small>${escapeHtml(b.basis)} • ${escapeHtml(getBookingBillingCycle(b))}</small>
           </td>
-          <td><span class="status-pill ${getStatusBadgeClass(b.status)}">${escapeHtml(b.status)}</span></td>
+          <td>
+            <span class="status-pill ${getStatusBadgeClass(b.status)}">${escapeHtml(b.status)}</span>
+            ${b.status !== 'Voided' ? `
+              <div>
+                <select class="inline-status-select js-inline-status" data-docket="${escapeHtml(b.docketNo)}" aria-label="Change status for ${escapeHtml(b.docketNo)}">
+                  ${forwardStatuses.map((st) => `<option value="${st}" ${b.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>` : ''}
+          </td>
           <td>
             <div class="admin-row-actions">
-              <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">Pickup / Edit</button>
+              <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">Assign / Edit</button>
               <button type="button" class="btn btn-xs btn-secondary js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="docket">Docket</button>
               <button type="button" class="btn btn-xs btn-outline-dark js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="invoice">Tax Bill</button>
               ${b.status !== 'Delivered' ? `<button type="button" class="btn btn-xs btn-danger-outline js-admin-delete" data-docket="${escapeHtml(b.docketNo)}">Delete</button>` : ''}
@@ -1331,6 +1533,22 @@
       `;
       })
       .join('');
+
+    tbody.querySelectorAll('.js-inline-status').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        const docketNo = sel.dataset.docket;
+        const nextStatus = sel.value;
+        try {
+          await updateBookingPickup(docketNo, { status: nextStatus });
+          showToast(`Status updated to "${nextStatus}" for ${docketNo}`);
+          await loadAdminBookings();
+          refreshCustomerBookings();
+        } catch (err) {
+          showToast(err.message, true);
+          renderAdminDashboard();
+        }
+      });
+    });
 
     tbody.querySelectorAll('.js-admin-pickup').forEach((btn) => {
       btn.addEventListener('click', () => openPickupEditor(btn.dataset.docket));
@@ -1422,6 +1640,10 @@
             <input id="pk-driver" type="text" maxlength="60" value="${escapeHtml(b.driverName || '')}" placeholder="Driver Name" />
           </div>
           <div class="field">
+            <label for="pk-assigned-by">Assigned By (Staff)</label>
+            <input id="pk-assigned-by" type="text" maxlength="60" value="${escapeHtml(b.assignedBy || '')}" placeholder="Dispatcher / Owner Name" />
+          </div>
+          <div class="field">
             <label for="pk-del-branch">Delivery Branch</label>
             <input id="pk-del-branch" type="text" maxlength="60" value="${escapeHtml(b.deliveryBranch || b.consignee.destinationHub)}" />
           </div>
@@ -1433,6 +1655,13 @@
             <label for="pk-basis">Payment Basis</label>
             <select id="pk-basis">
               ${['To Pay', 'Paid', 'To Be Billed'].map((x) => `<option value="${x}" ${b.basis === x ? 'selected' : ''}>${x}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="pk-cycle">Client Billing Type</label>
+            <select id="pk-cycle">
+              <option value="Per-Day / One-Time" ${getBookingBillingCycle(b) !== 'Monthly' ? 'selected' : ''}>Per-Day / One-Time</option>
+              <option value="Monthly" ${getBookingBillingCycle(b) === 'Monthly' ? 'selected' : ''}>Monthly Billing Client</option>
             </select>
           </div>
           <div class="field">
@@ -1473,6 +1702,13 @@
       editor.classList.add('hidden');
       editor.innerHTML = '';
       state.editingDocket = null;
+    });
+
+    $('pk-basis')?.addEventListener('change', () => {
+      const cycleEl = $('pk-cycle');
+      if (cycleEl) {
+        cycleEl.value = $('pk-basis').value === 'To Be Billed' ? 'Monthly' : 'Per-Day / One-Time';
+      }
     });
 
     $('pk-void-btn')?.addEventListener('click', async () => {
@@ -1528,7 +1764,7 @@
         showToast('Unloading persons must be between 1 and 50.', true);
         return;
       }
-      if (!VALIDATORS.isValidVehicle(vehicleNo)) {
+      if (vehicleNo && !VALIDATORS.isValidVehicle(vehicleNo)) {
         showToast('Vehicle No. must match Indian plate format (e.g. BR01GC4280).', true);
         return;
       }
@@ -1541,9 +1777,11 @@
           vehicleNo,
           mode: $('pk-mode').value,
           driverName: $('pk-driver').value.trim(),
+          assignedBy: $('pk-assigned-by').value.trim(),
           deliveryBranch: $('pk-del-branch').value.trim(),
           estDelivery: $('pk-est').value.trim(),
           basis: $('pk-basis').value,
+          billingCycle: $('pk-cycle').value,
           status: $('pk-status').value,
           includeLoading,
           includeUnloading,
@@ -1552,7 +1790,7 @@
           includeOda: $('pk-oda').checked,
           pickupNotes: $('pk-notes').value.trim()
         });
-        showToast(`Updated pickup details for ${res.booking.docketNo}`);
+        showToast(`Updated details for ${res.booking.docketNo}`);
         editor.classList.add('hidden');
         editor.innerHTML = '';
         await loadAdminBookings();
@@ -1566,8 +1804,13 @@
   async function loadAdminBookings() {
     if (!state.adminToken) return;
     try {
-      const all = await fetchAdminBookings(state.adminToken, 'ALL');
+      const [all, clients] = await Promise.all([
+        fetchAdminBookings(state.adminToken, 'ALL'),
+        fetchAdminClients(state.adminToken).catch(() => [])
+      ]);
       state.adminBookings = all;
+      state.adminClients = clients || [];
+      populateAdminClientsDropdown(state.adminClients);
       populateAdminMonths(all);
       renderAdminDashboard();
     } catch (err) {
@@ -1580,20 +1823,28 @@
 
   function exportMonthlyCsv() {
     const month = $('admin-month-select').value || getCurrentMonthKey();
-    const rows = month === 'ALL'
+    const dateFilter = $('admin-date-filter')?.value || '';
+    const cycleFilter = $('admin-cycle-filter')?.value || 'ALL';
+    let rows = month === 'ALL'
       ? state.adminBookings
       : state.adminBookings.filter((b) => b.bookingMonth === month);
+    if (dateFilter) {
+      rows = rows.filter((b) => getLocalDateKey(b.createdAt) === dateFilter);
+    }
+    if (cycleFilter !== 'ALL') {
+      rows = rows.filter((b) => getBookingBillingCycle(b) === cycleFilter);
+    }
 
     if (rows.length === 0) {
-      showToast('No bookings in the selected month to export.', true);
+      showToast('No bookings match the selected filters to export.', true);
       return;
     }
 
     const headers = [
-      'Docket No', 'Invoice No', 'Booking Date', 'Customer Name', 'Customer Phone',
+      'Docket No', 'Invoice No', 'Booking Date', 'Booked By', 'Customer Name', 'Customer Phone',
       'Consignee Name', 'Destination Hub', 'Goods & Dimensions', 'Approx Wt (kg)',
-      'Volumetric Wt (kg)', 'Actual Wt (kg)', 'LR No', 'Vehicle No', 'Sub Total (INR)', 'GST 5% (INR)',
-      'Grand Total (INR)', 'Payment Basis', 'RCM', 'Status'
+      'Volumetric Wt (kg)', 'Actual Wt (kg)', 'LR No', 'Vehicle No', 'Driver Name', 'Assigned By',
+      'Sub Total (INR)', 'GST 5% (INR)', 'Grand Total (INR)', 'Payment Basis', 'Billing Type', 'RCM', 'Status'
     ];
 
     const sanitizeCsvCell = (v) => {
@@ -1613,6 +1864,7 @@
           b.docketNo,
           b.invoiceNo,
           formatDateTime(b.createdAt),
+          b.bookedBy || 'Customer (Self)',
           b.consignor?.name,
           b.consignor?.phone,
           b.consignee?.name,
@@ -1623,10 +1875,13 @@
           b.actualWeight || 'Pending',
           b.lrNo || 'Pending',
           b.vehicleNo || 'Pending',
+          b.driverName || 'Pending',
+          b.assignedBy || 'Unassigned',
           p.subTotal,
           gstTotal,
           p.grandTotal,
           b.basis,
+          getBookingBillingCycle(b),
           b.rcmApplicable ? 'Yes' : 'No',
           b.status
         ]
@@ -1639,24 +1894,31 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `SBL-Bookings-${month}.csv`;
+    a.download = `SBL-Bookings-${dateFilter || month}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Exported ${rows.length} bookings for ${formatMonthLabel(month)}.`);
+    showToast(`Exported ${rows.length} bookings for ${dateFilter || formatMonthLabel(month)}.`);
   }
 
   function wipeAdminState() {
     state.adminToken = null;
     state.adminBookings = [];
+    state.adminClients = [];
     state.editingDocket = null;
     sessionStorage.removeItem(STORAGE_KEYS.ADMIN_TOKEN);
     sessionStorage.removeItem('sbl_admin_pin_v1');
     $('admin-workspace-view')?.classList.add('hidden');
     $('admin-pin-view')?.classList.remove('hidden');
     $('admin-lock-btn')?.classList.add('hidden');
+    $('admin-staff-book-top-btn')?.classList.add('hidden');
+    $('admin-staff-book-panel')?.classList.add('hidden');
     $('admin-change-pin-form')?.classList.add('hidden');
     if ($('admin-pin-input')) $('admin-pin-input').value = '';
+    if ($('admin-date-filter')) $('admin-date-filter').value = '';
     if ($('admin-kpi-grid')) $('admin-kpi-grid').innerHTML = '';
+    if ($('admin-daily-tbody')) $('admin-daily-tbody').innerHTML = '';
+    if ($('admin-clients-tbody')) $('admin-clients-tbody').innerHTML = '';
+    if ($('admin-client-summary-pills')) $('admin-client-summary-pills').textContent = 'Repeat vs 1-Time & Monthly vs Per-Day summary';
     if ($('admin-bookings-tbody')) $('admin-bookings-tbody').innerHTML = '';
     if ($('admin-pickup-editor')) {
       $('admin-pickup-editor').innerHTML = '';
@@ -1945,6 +2207,7 @@
         $('admin-pin-view').classList.add('hidden');
         $('admin-workspace-view').classList.remove('hidden');
         $('admin-lock-btn').classList.remove('hidden');
+        $('admin-staff-book-top-btn')?.classList.remove('hidden');
         await loadAdminBookings();
         showToast('Owner Admin Panel unlocked.');
       } catch (err) {
@@ -1989,9 +2252,144 @@
     });
 
     $('admin-month-select').addEventListener('change', renderAdminDashboard);
+    $('admin-date-filter')?.addEventListener('change', renderAdminDashboard);
+    $('admin-date-clear')?.addEventListener('click', () => {
+      if ($('admin-date-filter')) $('admin-date-filter').value = '';
+      renderAdminDashboard();
+    });
     $('admin-status-filter').addEventListener('change', renderAdminDashboard);
+    $('admin-cycle-filter')?.addEventListener('change', renderAdminDashboard);
     $('admin-search-input').addEventListener('input', renderAdminDashboard);
     $('admin-export-csv').addEventListener('click', exportMonthlyCsv);
+
+    const toggleStaffBookPanel = (forceOpen) => {
+      const panel = $('admin-staff-book-panel');
+      if (!panel) return;
+      const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !shouldOpen);
+      if (shouldOpen) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    };
+    $('admin-staff-book-toggle')?.addEventListener('click', () => toggleStaffBookPanel());
+    $('admin-staff-book-top-btn')?.addEventListener('click', () => toggleStaffBookPanel(true));
+    $('sb-close-btn')?.addEventListener('click', () => toggleStaffBookPanel(false));
+
+    $('sb-client-select')?.addEventListener('change', () => {
+      const cid = $('sb-client-select').value;
+      const client = state.adminClients.find((c) => c.id === cid);
+      if (!client) return;
+      $('sb-shipper-name').value = client.name || '';
+      $('sb-shipper-phone').value = client.phone || '';
+      $('sb-shipper-gst').value = client.gstNo || '';
+      $('sb-shipper-addr').value = client.address || '';
+    });
+
+    $('sb-basis')?.addEventListener('change', () => {
+      if ($('sb-cycle')) {
+        $('sb-cycle').value = $('sb-basis').value === 'To Be Billed' ? 'Monthly' : 'Per-Day / One-Time';
+      }
+    });
+
+    $('staff-book-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.adminToken) {
+        return showToast('Unlock Admin Panel first.', true);
+      }
+      const staffName = VALIDATORS.stripTags($('sb-staff-name').value) || 'Owner / Staff Desk';
+      const shipperName = VALIDATORS.stripTags($('sb-shipper-name').value);
+      const shipperPhone = $('sb-shipper-phone').value.trim();
+      const shipperGst = $('sb-shipper-gst').value.trim().toUpperCase();
+      const shipperAddr = VALIDATORS.stripTags($('sb-shipper-addr').value);
+      const consigneeName = VALIDATORS.stripTags($('sb-consignee-name').value);
+      const consigneePhone = $('sb-consignee-phone').value.trim();
+      const consigneeGst = $('sb-consignee-gst').value.trim().toUpperCase();
+      const consigneeAddr = VALIDATORS.stripTags($('sb-consignee-addr').value);
+      const destinationHub = $('sb-consignee-hub').value || 'Patna';
+      const article = VALIDATORS.stripTags($('sb-article').value);
+      const qty = Number($('sb-qty').value || 1);
+      const length = Number($('sb-len').value || 0);
+      const breadth = Number($('sb-brd').value || 0);
+      const height = Number($('sb-hgt').value || 0);
+      const approxWeight = Number($('sb-weight').value || 0);
+      const ratePerKg = Number($('sb-rate').value || 7);
+      const loadingPersons = Math.max(0, Math.round(Number($('sb-load-persons').value || 0)));
+      const unloadingPersons = Math.max(0, Math.round(Number($('sb-unload-persons').value || 0)));
+      const vehicleNo = $('sb-vehicle').value.trim().toUpperCase();
+      const driverName = VALIDATORS.stripTags($('sb-driver').value);
+      const assignedBy = VALIDATORS.stripTags($('sb-assigned-by').value);
+
+      if (!VALIDATORS.isValidName(shipperName) || !VALIDATORS.isValidName(consigneeName)) {
+        return showToast('Client and Consignee names must be 2–60 valid characters.', true);
+      }
+      if (!VALIDATORS.isValidPhone(shipperPhone) || !VALIDATORS.isValidPhone(consigneePhone)) {
+        return showToast('Client and Consignee mobiles must be 10-digit Indian numbers.', true);
+      }
+      if (!VALIDATORS.isValidGstin(shipperGst) || !VALIDATORS.isValidGstin(consigneeGst)) {
+        return showToast('Invalid 15-character GSTIN format.', true);
+      }
+      if (vehicleNo && !VALIDATORS.isValidVehicle(vehicleNo)) {
+        return showToast('Vehicle No. must match Indian plate format (e.g. BR01GC4280).', true);
+      }
+
+      try {
+        const res = await createBookingOnBehalf({
+          userId: $('sb-client-select').value || '',
+          staffName,
+          consignor: {
+            name: shipperName,
+            phone: shipperPhone,
+            gstNo: shipperGst,
+            address: shipperAddr
+          },
+          consignee: {
+            name: consigneeName,
+            phone: consigneePhone,
+            gstNo: consigneeGst,
+            address: consigneeAddr,
+            destinationHub
+          },
+          items: [
+            {
+              article,
+              qty,
+              unit: 'Boxes',
+              length,
+              breadth,
+              height,
+              approxWeight
+            }
+          ],
+          includeLoading: loadingPersons > 0,
+          includeUnloading: unloadingPersons > 0,
+          loadingPersons,
+          unloadingPersons,
+          includeOda: Boolean($('sb-oda').checked),
+          rcmApplicable: Boolean($('sb-rcm').checked),
+          ratePerKg,
+          basis: $('sb-basis').value,
+          billingCycle: $('sb-cycle').value,
+          vehicleNo,
+          driverName,
+          assignedBy,
+          status: $('sb-status').value
+        });
+
+        $('staff-book-form').reset();
+        $('sb-staff-name').value = staffName;
+        $('sb-qty').value = '1';
+        $('sb-rate').value = '7';
+        $('sb-load-persons').value = '1';
+        $('sb-unload-persons').value = '1';
+        $('sb-consignee-hub').value = 'Patna';
+        toggleStaffBookPanel(false);
+        await loadAdminBookings();
+        openDocumentModal(res.booking, 'docket');
+        showToast(`Docket ${res.booking.docketNo} booked on behalf of ${shipperName}.`);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
   }
 
   function boot() {
@@ -1999,6 +2397,7 @@
     sessionStorage.removeItem('sbl_admin_pin_v1');
     initEvents();
     renderGoodsItems();
+    populateStaffDistrictOptions();
     populateAdminMonths();
 
     // Restore user session
@@ -2021,6 +2420,7 @@
       $('admin-pin-view').classList.add('hidden');
       $('admin-workspace-view').classList.remove('hidden');
       $('admin-lock-btn').classList.remove('hidden');
+      $('admin-staff-book-top-btn')?.classList.remove('hidden');
       loadAdminBookings();
     }
   }

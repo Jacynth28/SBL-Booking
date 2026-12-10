@@ -617,17 +617,18 @@
     </div>
   </div>
 
-  <!-- Owner Admin Login & Portal Modal (Opened from Footer Right) -->
-  <div id="admin-modal" class="modal-backdrop admin-modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-label="Owner Admin Panel">
-    <section id="admin-drawer" class="admin-drawer" aria-label="Owner Admin Panel">
+  <!-- Full-Page Owner Admin Login & Portal (Opened from Footer Right) -->
+  <div id="admin-modal" class="modal-backdrop admin-modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-label="Owner Admin Portal">
+    <section id="admin-drawer" class="admin-drawer" aria-label="Owner Admin Portal">
       <header class="admin-drawer-head">
         <div>
-          <span class="admin-kicker">SOUTH BIHAR LOGISTICS • OWNER PORTAL</span>
-          <h3>Monthly Bookings &amp; Pickup Desk</h3>
+          <span class="admin-kicker">SOUTH BIHAR LOGISTICS • OWNER &amp; STAFF OPERATIONS PORTAL</span>
+          <h3>Full-Page Dispatch, Billing, Vehicle Assignment &amp; Customer Dashboard</h3>
         </div>
         <div class="admin-head-actions">
+          <button type="button" id="admin-staff-book-top-btn" class="btn btn-xs btn-accent hidden">+ Staff Book for Client</button>
           <button type="button" id="admin-lock-btn" class="btn btn-xs btn-outline-light hidden">Lock</button>
-          <button type="button" id="admin-close-btn" class="admin-close-x" aria-label="Close Admin Panel">✕</button>
+          <button type="button" id="admin-close-btn" class="btn btn-xs btn-outline-light" aria-label="Back to Main Website">← Back to Main Site</button>
         </div>
       </header>
 
@@ -635,22 +636,29 @@
       <div id="admin-pin-view" class="admin-pin-view">
         <div class="pin-card">
           <div class="pin-icon">🔐</div>
-          <h4>Owner Authentication</h4>
-          <p>Enter your Owner Admin PIN to view monthly customer bookings, export reports, and enter pickup details (Actual Weight, LR No., Vehicle No.).</p>
+          <h4>Owner &amp; Staff Authentication</h4>
+          <p>Enter your Owner Admin PIN to open the full-page operations dashboard, assign vehicles/staff, update shipment statuses, book on behalf of clients, and view daily/monthly reports.</p>
           <form id="admin-pin-form" class="pin-form">
             <label for="admin-pin-input" class="sr-only">Owner Admin PIN</label>
             <input id="admin-pin-input" type="password" autocomplete="current-password" placeholder="Enter Owner Admin PIN" required />
-            <button type="submit" class="btn btn-accent">Unlock Panel</button>
+            <button type="submit" class="btn btn-accent">Unlock Portal</button>
           </form>
         </div>
       </div>
 
-      <!-- Admin Workspace -->
+      <!-- Full-Page Admin Workspace -->
       <div id="admin-workspace-view" class="admin-workspace hidden">
         <div class="admin-controls-bar">
           <div class="control-group">
             <label for="admin-month-select">Month</label>
             <select id="admin-month-select"></select>
+          </div>
+          <div class="control-group">
+            <label for="admin-date-filter">Date (Per-Day)</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input id="admin-date-filter" type="date" />
+              <button type="button" id="admin-date-clear" class="btn btn-xs btn-outline-dark">All Days</button>
+            </div>
           </div>
           <div class="control-group">
             <label for="admin-status-filter">Status</label>
@@ -664,11 +672,20 @@
               <option value="Voided">Voided</option>
             </select>
           </div>
+          <div class="control-group">
+            <label for="admin-cycle-filter">Client Payment Type</label>
+            <select id="admin-cycle-filter">
+              <option value="ALL">All Payments</option>
+              <option value="Monthly">Monthly (To Be Billed)</option>
+              <option value="Per-Day / One-Time">Per-Day / One-Time</option>
+            </select>
+          </div>
           <div class="control-group grow">
-            <label for="admin-search-input">Search Customer / Docket</label>
-            <input id="admin-search-input" type="text" maxlength="60" placeholder="Docket, customer, phone, hub..." />
+            <label for="admin-search-input">Search Customer / Docket / Vehicle</label>
+            <input id="admin-search-input" type="text" maxlength="60" placeholder="Docket, client, phone, district, vehicle, assignee..." />
           </div>
           <div class="control-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="admin-staff-book-toggle" class="btn btn-sm btn-primary">+ Book for Client</button>
             <button type="button" id="admin-change-pin-toggle" class="btn btn-sm btn-outline-dark">Change PIN</button>
             <button type="button" id="admin-export-csv" class="btn btn-sm btn-secondary">Export CSV</button>
           </div>
@@ -689,23 +706,208 @@
           </div>
         </form>
 
+        <!-- Staff Book on Behalf of Client Panel -->
+        <div id="admin-staff-book-panel" class="staff-book-panel hidden">
+          <div class="pickup-editor-head">
+            <div>
+              <strong>Staff Booking Desk — Create Docket on Behalf of Client</strong>
+              <div style="font-size:0.8rem;color:#475569;">Staff can book on behalf of an existing or new client, choose Monthly vs Per-Day payment, and optionally assign Vehicle / Driver immediately.</div>
+            </div>
+            <button type="button" id="sb-close-btn" class="btn btn-xs btn-outline-dark">Close</button>
+          </div>
+          <form id="staff-book-form">
+            <div class="pickup-form-grid">
+              <div class="field">
+                <label for="sb-staff-name">Staff / Booked By *</label>
+                <input id="sb-staff-name" type="text" maxlength="50" value="Owner / Staff Desk" required />
+              </div>
+              <div class="field">
+                <label for="sb-client-select">Select Existing Client (or New)</label>
+                <select id="sb-client-select">
+                  <option value="">-- New / Walk-in Client --</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sb-shipper-name">Client / Shipper Name *</label>
+                <input id="sb-shipper-name" type="text" minlength="2" maxlength="60" placeholder="Client / Business Name" required />
+              </div>
+              <div class="field">
+                <label for="sb-shipper-phone">Client Mobile (10 digits) *</label>
+                <input id="sb-shipper-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="9876543210" required />
+              </div>
+              <div class="field">
+                <label for="sb-shipper-gst">Client GSTIN (Optional)</label>
+                <input id="sb-shipper-gst" type="text" maxlength="15" placeholder="10XXXXX..." />
+              </div>
+              <div class="field">
+                <label for="sb-shipper-addr">Pickup Address *</label>
+                <input id="sb-shipper-addr" type="text" minlength="10" maxlength="200" placeholder="Full pickup address" required />
+              </div>
+              <div class="field">
+                <label for="sb-consignee-name">Consignee Name *</label>
+                <input id="sb-consignee-name" type="text" minlength="2" maxlength="60" placeholder="Receiver Name" required />
+              </div>
+              <div class="field">
+                <label for="sb-consignee-phone">Consignee Mobile *</label>
+                <input id="sb-consignee-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="9812345678" required />
+              </div>
+              <div class="field">
+                <label for="sb-consignee-hub">Delivery District (Bihar) *</label>
+                <select id="sb-consignee-hub" required></select>
+              </div>
+              <div class="field">
+                <label for="sb-consignee-gst">Receiver GSTIN (Optional)</label>
+                <input id="sb-consignee-gst" type="text" maxlength="15" placeholder="Optional" />
+              </div>
+              <div class="field">
+                <label for="sb-consignee-addr">Delivery Address *</label>
+                <input id="sb-consignee-addr" type="text" minlength="10" maxlength="200" placeholder="Full delivery address" required />
+              </div>
+              <div class="field">
+                <label for="sb-article">Goods Article *</label>
+                <input id="sb-article" type="text" minlength="2" maxlength="80" placeholder="e.g. Medical Goods" required />
+              </div>
+              <div class="field">
+                <label for="sb-qty">Qty *</label>
+                <input id="sb-qty" type="number" min="1" max="10000" value="1" required />
+              </div>
+              <div class="field">
+                <label for="sb-dims">L × B × H (cm) *</label>
+                <div style="display:flex;gap:4px;">
+                  <input id="sb-len" type="number" min="1" max="500" step="0.1" placeholder="L" aria-label="Length cm" required />
+                  <input id="sb-brd" type="number" min="1" max="500" step="0.1" placeholder="B" aria-label="Breadth cm" required />
+                  <input id="sb-hgt" type="number" min="1" max="500" step="0.1" placeholder="H" aria-label="Height cm" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="sb-weight">Approx Weight (Kg) *</label>
+                <input id="sb-weight" type="number" min="0.1" max="50000" step="0.1" placeholder="e.g. 50" required />
+              </div>
+              <div class="field">
+                <label for="sb-rate">Rate (₹/kg)</label>
+                <input id="sb-rate" type="number" min="3" max="30" step="0.5" value="7" required />
+              </div>
+              <div class="field">
+                <label for="sb-load-persons">Load Persons (₹500/head)</label>
+                <input id="sb-load-persons" type="number" min="0" max="50" step="1" value="1" />
+              </div>
+              <div class="field">
+                <label for="sb-unload-persons">Unload Persons (₹500/head)</label>
+                <input id="sb-unload-persons" type="number" min="0" max="50" step="1" value="1" />
+              </div>
+              <div class="field">
+                <label for="sb-basis">Payment Basis</label>
+                <select id="sb-basis">
+                  <option value="To Pay">To Pay</option>
+                  <option value="Paid">Paid</option>
+                  <option value="To Be Billed">To Be Billed (Monthly)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sb-cycle">Client Billing Type</label>
+                <select id="sb-cycle">
+                  <option value="Per-Day / One-Time">Per-Day / One-Time</option>
+                  <option value="Monthly">Monthly Billing Client</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sb-vehicle">Assign Vehicle (Optional)</label>
+                <input id="sb-vehicle" type="text" maxlength="15" placeholder="e.g. BR01GC4280" />
+              </div>
+              <div class="field">
+                <label for="sb-driver">Driver Name (Optional)</label>
+                <input id="sb-driver" type="text" maxlength="60" placeholder="Driver Name" />
+              </div>
+              <div class="field">
+                <label for="sb-assigned-by">Assigned By (Staff)</label>
+                <input id="sb-assigned-by" type="text" maxlength="60" placeholder="Dispatcher Name" />
+              </div>
+              <div class="field">
+                <label for="sb-status">Initial Status</label>
+                <select id="sb-status">
+                  <option value="BOOKED &amp; READY FOR DISPATCH AT PATNA">BOOKED &amp; READY FOR DISPATCH AT PATNA</option>
+                  <option value="Picked Up">Picked Up</option>
+                  <option value="In Transit">In Transit</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;">
+              <div style="display:flex;gap:14px;font-size:0.84rem;">
+                <label for="sb-oda"><input type="checkbox" id="sb-oda" /> ODA (+₹800)</label>
+                <label for="sb-rcm"><input type="checkbox" id="sb-rcm" /> GST Reverse Charge (RCM)</label>
+              </div>
+              <button type="submit" class="btn btn-sm btn-accent">Confirm Client Booking &amp; Generate Docket</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Executive KPI Grid -->
         <div class="admin-kpi-grid" id="admin-kpi-grid"></div>
 
-        <!-- Pickup Edit Subpanel -->
+        <!-- Daily Bookings & Client Payment / Repeat vs 1-Time Analytics -->
+        <div class="admin-analytics-grid">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <div>
+                <h4>Day-by-Day Bookings</h4>
+                <small id="admin-daily-subtitle">Bookings count &amp; billing per date</small>
+              </div>
+            </div>
+            <div class="analytics-table-wrap">
+              <table class="admin-table compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Bookings</th>
+                    <th>Weight</th>
+                    <th>Billing</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-daily-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <div>
+                <h4>Client Payments &amp; Repeat vs 1-Time Customers</h4>
+                <small id="admin-client-summary-pills">Repeat vs 1-Time &amp; Monthly vs Per-Day summary</small>
+              </div>
+            </div>
+            <div class="analytics-table-wrap">
+              <table class="admin-table compact">
+                <thead>
+                  <tr>
+                    <th>Client</th>
+                    <th>Type</th>
+                    <th>Payment Basis</th>
+                    <th>Bookings</th>
+                    <th>Total Billed</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-clients-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pickup & Vehicle Assignment Edit Subpanel -->
         <div id="admin-pickup-editor" class="pickup-editor hidden"></div>
 
-        <!-- Monthly Bookings Table -->
+        <!-- Full Bookings Table -->
         <div class="admin-table-wrap">
           <table class="admin-table">
             <thead>
               <tr>
-                <th>Docket &amp; Date</th>
+                <th>Docket, Date &amp; Booked By</th>
                 <th>Customer (Consignor)</th>
-                <th>Consignee &amp; Hub</th>
-                <th>Goods (L×B×H) &amp; Wt</th>
-                <th>Pickup / LR / Vehicle</th>
-                <th>Bill Total</th>
-                <th>Status</th>
+                <th>Consignee &amp; District</th>
+                <th>What Was Booked (L×B×H &amp; Wt)</th>
+                <th>Vehicle, Driver &amp; Assigned By</th>
+                <th>Bill &amp; Payment</th>
+                <th>Status (Change)</th>
                 <th>Actions</th>
               </tr>
             </thead>
