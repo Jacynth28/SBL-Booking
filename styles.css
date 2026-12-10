@@ -2148,6 +2148,253 @@ code {
   }
 }
 
+.hp-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.human-check-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--navy-900);
+}
+
+.trust-badges-list {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.84rem;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-weight: 600;
+}
+
+.enterprise-tools-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 18px;
+  margin-top: 26px;
+}
+
+.tool-card {
+  background: #fff;
+  border: 1px solid var(--slate-200);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tool-card-head h3 {
+  margin: 4px 0;
+  font-size: 1.08rem;
+  color: var(--navy-950);
+}
+
+.tool-card-head p {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--slate-600);
+}
+
+.pin-check-form {
+  display: flex;
+  gap: 8px;
+}
+
+.pin-check-form input {
+  flex: 1;
+  border: 1px solid var(--slate-300);
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 0.92rem;
+}
+
+.pin-check-result {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+}
+
+.pin-check-result.warn {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.branch-sla-strip {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--slate-200);
+  font-size: 0.78rem;
+  color: var(--slate-600);
+}
+
+.quick-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.quick-calc-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: var(--slate-700);
+  align-items: center;
+}
+
+.quick-calc-opts input[type="number"] {
+  width: 54px;
+  padding: 4px 6px;
+  border: 1px solid var(--slate-300);
+  border-radius: 6px;
+}
+
+.qcalc-output {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.83rem;
+  color: var(--navy-950);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.booking-pin-hint {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+
+.booking-pin-hint.oda {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.track-timeline {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.tl-step {
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 0.74rem;
+  color: var(--slate-500);
+  position: relative;
+}
+
+.tl-step.done {
+  background: #ecfdf5;
+  border-color: #34d399;
+  color: #065f46;
+}
+
+.tl-step.current {
+  background: #eff6ff;
+  border: 1.5px solid #2563eb;
+  color: #1e3a8a;
+  font-weight: 700;
+}
+
+.tl-dot {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+  text-align: center;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  margin-right: 4px;
+  background: #cbd5e1;
+  color: #fff;
+}
+
+.tl-step.done .tl-dot {
+  background: #10b981;
+}
+
+.tl-step.current .tl-dot {
+  background: #2563eb;
+}
+
+.pod-preview-card {
+  margin-top: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.pod-preview-card img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 8px;
+  border: 1px solid var(--slate-300);
+  margin-top: 8px;
+  object-fit: contain;
+}
+
+.btn-whatsapp {
+  background: #16a34a;
+  color: #fff;
+  text-decoration: none;
+}
+
+.btn-whatsapp:hover {
+  background: #15803d;
+}
+
+@media (max-width: 900px) {
+  .enterprise-tools-grid,
+  .track-timeline {
+    grid-template-columns: 1fr;
+  }
+}
+
 .eway-box {
   background: var(--slate-50);
   border: 1.5px solid var(--slate-200);

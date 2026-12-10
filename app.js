@@ -50,6 +50,7 @@
     activeDocBooking: null,
     activeDocMode: 'docket',
     editingDocket: null,
+    regChallengeId: '',
     useServer: ['localhost', '127.0.0.1'].includes(window.location.hostname)
   };
 
@@ -286,9 +287,28 @@
         /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,}$/.test(s)
       );
     },
-    isValidGstin(v) {
+    isValidGstinFormat(v) {
       const s = String(v ?? '').trim().toUpperCase();
       return s === '' || /^(0[1-9]|[12][0-9]|3[0-8])[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(s);
+    },
+    isValidGstin(v) {
+      const s = String(v ?? '').trim().toUpperCase();
+      if (s === '') return true;
+      if (!this.isValidGstinFormat(s)) return false;
+      const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      let sum = 0;
+      for (let i = 0; i < 14; i++) {
+        const code = chars.indexOf(s[i]);
+        if (code < 0) return false;
+        const prod = code * (i % 2 === 0 ? 1 : 2);
+        sum += Math.floor(prod / 36) + (prod % 36);
+      }
+      const expected = chars[(36 - (sum % 36)) % 36];
+      return s[14] === expected;
+    },
+    isValidPincode(v) {
+      const s = String(v ?? '').replace(/\s+/g, '').trim();
+      return s === '' || /^[0-9]{6}$/.test(s);
     },
     isValidAddress(v) {
       const s = this.stripTags(v);
@@ -389,6 +409,15 @@
     return msg === 'NO_SERVER' || msg.includes('Failed to fetch') || msg.includes('NetworkError');
   }
 
+  async function fetchHumanChallenge() {
+    try {
+      return await apiRequest('/api/auth/challenge');
+    } catch (err) {
+      if (!isServerUnavailable(err)) throw err;
+      return await supabaseRpc('sbl_issue_challenge', {});
+    }
+  }
+
   async function registerCustomer(payload) {
     try {
       return await apiRequest('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) });
@@ -401,7 +430,10 @@
         p_address: String(payload.address || '').trim(),
         p_gst_no: String(payload.gstNo || '').trim().toUpperCase(),
         p_city: String(payload.city || 'Patna').trim(),
-        p_password: String(payload.password || '')
+        p_password: String(payload.password || ''),
+        p_challenge_id: String(payload.challengeId || '').trim(),
+        p_challenge_answer: String(payload.challengeAnswer || '').trim(),
+        p_honeypot: String(payload.honeypot || '').trim()
       });
     }
   }
@@ -677,9 +709,14 @@
     if (form) form.reset();
     ['shipper-name', 'shipper-phone', 'shipper-gst', 'shipper-address',
      'consignee-name', 'consignee-phone', 'consignee-gst', 'consignee-address',
-     'shipment-value', 'eway-bill-no'].forEach((id) => {
+     'consignee-pincode', 'shipment-value', 'eway-bill-no'].forEach((id) => {
       if ($(id)) $(id).value = '';
     });
+    if ($('booking-pincode-hint')) {
+      $('booking-pincode-hint').textContent = '';
+      $('booking-pincode-hint').classList.add('hidden');
+      $('booking-pincode-hint').classList.remove('oda');
+    }
     if ($('opt-eway-required')) {
       $('opt-eway-required').checked = false;
       $('opt-eway-required').disabled = false;
@@ -1180,8 +1217,8 @@
             <h4>Consignee (Receiver)</h4>
             <div class="dd-kv"><strong>Name:</strong> ${escapeHtml(b.consignee?.name)}</div>
             <div class="dd-kv"><strong>Mobile:</strong> ${escapeHtml(b.consignee?.phone)}</div>
-            <div class="dd-kv"><strong>Destination Hub:</strong> ${escapeHtml(b.consignee?.destinationHub)}</div>
-            <div class="dd-kv"><strong>GSTIN:</strong> ${escapeHtml(b.consignee?.gstNo || 'N/A')}</div>
+            <div class="dd-kv"><strong>Consignee GST:</strong> ${escapeHtml(b.consignee?.gstNo || 'N/A')}</div>
+            <div class="dd-kv"><strong>Destination Hub:</strong> ${escapeHtml(b.consignee?.destinationHub)}${b.deliveryPincode ? ` (PIN: <code>${escapeHtml(b.deliveryPincode)}</code>)` : ''}</div>
             <div class="dd-kv"><strong>Delivery Address:</strong> ${escapeHtml(b.consignee?.address)}</div>
           </div>
           <div class="dd-card">
@@ -1223,6 +1260,17 @@
             ${itemsRows}
           </tbody>
         </table>
+        ${b.podImage ? `
+          <div class="pod-preview-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div>
+                <strong>Proof of Delivery (POD) Attached</strong>
+                <div style="font-size:0.78rem;color:#475569;">Receiver: <strong>${escapeHtml(b.podReceiverName || b.consignee?.name || 'Verified')}</strong>${b.podUploadedAt ? ` • Uploaded: ${formatDateTime(b.podUploadedAt)}` : ''}</div>
+              </div>
+              <a href="${escapeHtml(b.podImage)}" download="POD-${escapeHtml(String(b.docketNo || 'SBL').replace(/[^A-Za-z0-9_-]/g, '_'))}.jpg" class="btn btn-xs btn-primary no-print">Download POD Slip</a>
+            </div>
+            <img src="${escapeHtml(b.podImage)}" alt="Proof of Delivery for ${escapeHtml(b.docketNo)}" />
+          </div>` : ''}
       </div>
     `;
   }
@@ -1273,7 +1321,49 @@
     if (docEditBtn) {
       docEditBtn.classList.toggle('hidden', !(state.adminToken && booking.status !== 'Voided'));
     }
+    const waBtn = $('whatsapp-share-btn');
+    if (waBtn) {
+      const p = booking.pricing || computePricing(booking);
+      const msg = [
+        `*SOUTH BIHAR LOGISTICS — SHIPMENT UPDATE*`,
+        `Docket No: ${booking.docketNo}`,
+        `Invoice No: ${booking.invoiceNo || '-'}`,
+        `Route: ${booking.bookingBranch || 'Patna-HQ'} -> ${booking.consignee?.destinationHub || booking.deliveryBranch}`,
+        `Consignee: ${booking.consignee?.name || '-'}`,
+        `Status: ${booking.status}`,
+        booking.vehicleNo ? `Vehicle / LR: ${booking.vehicleNo} (${booking.lrNo || 'Pending LR'})` : '',
+        `Total Bill: ${formatINR(p.grandTotal)} (${booking.basis || 'To Pay'})`
+      ].filter(Boolean).join('\n');
+      waBtn.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    }
     $('docket-modal').classList.remove('hidden');
+  }
+
+  function renderTrackingTimeline(status, createdAt, pickedUpAt, updatedAt) {
+    if (String(status) === 'Voided') {
+      return '<div class="pin-check-result warn" style="margin:10px 0;">This docket has been <strong>Voided</strong> and cancelled.</div>';
+    }
+    const curIdx = Math.max(0, STATUS_ORDER.indexOf(status));
+    const labels = [
+      { title: 'Booked at HQ', time: createdAt ? formatDateTime(createdAt) : 'Confirmed' },
+      { title: 'Picked Up', time: pickedUpAt ? formatDateTime(pickedUpAt) : 'Pending' },
+      { title: 'In Transit', time: curIdx >= 2 ? 'On Route' : 'Awaiting' },
+      { title: 'Out for Delivery', time: curIdx >= 3 ? 'Final Mile' : 'Awaiting' },
+      { title: 'Delivered', time: curIdx >= 4 && updatedAt ? formatDateTime(updatedAt) : 'Pending' }
+    ];
+    return `
+      <div class="track-timeline" aria-label="Shipment Tracking Progress">
+        ${labels.map((step, i) => {
+          const cls = i < curIdx ? 'done' : (i === curIdx ? 'current' : '');
+          const icon = i < curIdx ? '✓' : String(i + 1);
+          return `
+            <div class="tl-step ${cls}">
+              <div><span class="tl-dot">${icon}</span><strong>${step.title}</strong></div>
+              <div style="margin-top:3px;font-size:0.69rem;">${escapeHtml(step.time)}</div>
+            </div>`;
+        }).join('')}
+      </div>
+    `;
   }
 
   // =========================================================
@@ -1290,11 +1380,12 @@
         </div>
         <span class="status-pill ${getStatusBadgeClass(summary.status)}">${escapeHtml(summary.status)}</span>
       </div>
+      ${renderTrackingTimeline(summary.status, summary.createdAt, summary.pickedUpAt, summary.updatedAt)}
       <div class="track-meta-grid">
         <div class="meta-tile"><span>Route</span><strong>${escapeHtml(summary.bookingBranch)} → ${escapeHtml(summary.deliveryBranch)}</strong></div>
         <div class="meta-tile"><span>Est. Delivery</span><strong>${escapeHtml(summary.estDelivery || '1-2 Days')}</strong></div>
         <div class="meta-tile"><span>Dispatch Mode</span><strong>${escapeHtml(summary.mode || 'Pending Assignment')}</strong></div>
-        <div class="meta-tile"><span>Booked On</span><strong>${formatDateTime(summary.createdAt)}</strong></div>
+        <div class="meta-tile"><span>Booked On</span><strong>${formatDateTime(summary.createdAt)}${summary.hasPod ? ' • POD Ready ✓' : ''}</strong></div>
       </div>
       <div class="track-verify-box">
         <div style="font-size:0.84rem;color:#475569;">
@@ -1337,22 +1428,36 @@
         </div>
         <span class="status-pill ${getStatusBadgeClass(booking.status)}">${escapeHtml(booking.status)}</span>
       </div>
+      ${renderTrackingTimeline(booking.status, booking.createdAt, booking.pickedUpAt, booking.updatedAt)}
       <div class="track-meta-grid">
         <div class="meta-tile"><span>Consignor → Consignee</span><strong>${escapeHtml(booking.consignor.name)} → ${escapeHtml(booking.consignee.name)}</strong></div>
-        <div class="meta-tile"><span>Route</span><strong>${escapeHtml(booking.bookingBranch)} → ${escapeHtml(booking.deliveryBranch)}</strong></div>
+        <div class="meta-tile"><span>Route</span><strong>${escapeHtml(booking.bookingBranch)} → ${escapeHtml(booking.deliveryBranch)}${booking.deliveryPincode ? ` (${escapeHtml(booking.deliveryPincode)})` : ''}</strong></div>
         <div class="meta-tile"><span>Weight (Approx / Chargeable / Actual)</span><strong>${booking.approxWeight} kg / ${p.chargeableWeight || booking.approxWeight} kg / ${booking.actualWeight ? `${booking.actualWeight} kg` : 'Pending Pickup'}</strong></div>
         <div class="meta-tile"><span>LR No. &amp; Vehicle No.</span><strong>${escapeHtml(booking.lrNo || 'Pending')} • ${escapeHtml(booking.vehicleNo || 'Pending')}</strong></div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div><strong>Total Payable (incl. 5% GST):</strong> ${formatINR(p.grandTotal)} (${escapeHtml(booking.basis)})</div>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm btn-primary js-view-tracked-docket">View Docket Copy</button>
           <button type="button" class="btn btn-sm btn-secondary js-view-tracked-invoice">View Consignment Bill</button>
+          <button type="button" class="btn btn-sm btn-outline-dark js-view-tracked-all">Full Details &amp; POD</button>
         </div>
       </div>
+      ${booking.podImage ? `
+        <div class="pod-preview-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong>Signed Proof of Delivery (POD)</strong>
+              <div style="font-size:0.78rem;color:#475569;">Received By: <strong>${escapeHtml(booking.podReceiverName || booking.consignee.name)}</strong></div>
+            </div>
+            <a href="${escapeHtml(booking.podImage)}" download="POD-${escapeHtml(String(booking.docketNo).replace(/[^A-Za-z0-9_-]/g, '_'))}.jpg" class="btn btn-xs btn-primary">Download POD</a>
+          </div>
+          <img src="${escapeHtml(booking.podImage)}" alt="POD Slip" />
+        </div>` : ''}
     `;
     box.querySelector('.js-view-tracked-docket').addEventListener('click', () => openDocumentModal(booking, 'docket'));
     box.querySelector('.js-view-tracked-invoice').addEventListener('click', () => openDocumentModal(booking, 'invoice'));
+    box.querySelector('.js-view-tracked-all')?.addEventListener('click', () => openDocumentModal(booking, 'all'));
   }
 
   async function handleTrackLookup(docketNo) {
@@ -1947,7 +2052,11 @@
             <label for="pk-dest-hub">Delivery District (Bihar) *</label>
             <select id="pk-dest-hub">${districtOptionsHtml}</select>
           </div>
-          <div class="field" style="grid-column: span 2;">
+          <div class="field">
+            <label for="pk-dest-pin">Delivery PIN Code</label>
+            <input id="pk-dest-pin" type="tel" maxlength="6" inputmode="numeric" value="${escapeHtml(b.deliveryPincode || b.consignee?.pincode || '')}" placeholder="6-digit PIN" />
+          </div>
+          <div class="field">
             <label for="pk-consignee-addr">Delivery Address *</label>
             <input id="pk-consignee-addr" type="text" minlength="10" maxlength="200" value="${escapeHtml(b.consignee.address)}" required />
           </div>
@@ -1959,6 +2068,24 @@
             <label for="pk-est">Est. Delivery</label>
             <input id="pk-est" type="text" maxlength="30" value="${escapeHtml(b.estDelivery || '1 Day')}" />
           </div>
+        </div>
+
+        <div class="pickup-section-title">4. Proof of Delivery (POD) Slip Upload</div>
+        <div class="pickup-form-grid">
+          <div class="field" style="grid-column: span 2;">
+            <label for="pk-pod-file">Upload Signed Challan / POD Photo (Auto-compressed JPEG)</label>
+            <input id="pk-pod-file" type="file" accept="image/jpeg,image/png,image/webp" />
+          </div>
+          <div class="field">
+            <label for="pk-pod-receiver">Receiver Name (POD)</label>
+            <input id="pk-pod-receiver" type="text" maxlength="60" value="${escapeHtml(b.podReceiverName || '')}" placeholder="Signed by Receiver" />
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end;">
+            <button type="button" id="pk-pod-clear" class="btn btn-xs btn-outline-dark ${b.podImage ? '' : 'hidden'}">Remove POD Slip</button>
+          </div>
+        </div>
+        <div id="pk-pod-preview" style="margin-top:8px;">
+          ${b.podImage ? `<img src="${escapeHtml(b.podImage)}" alt="POD Preview" style="max-height:130px;border-radius:8px;border:1px solid #cbd5e1;" />` : '<small style="color:#64748b;">No POD attached yet.</small>'}
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;">
@@ -2067,6 +2194,53 @@
 
     $('pk-delete-btn')?.addEventListener('click', () => handleAdminDelete(docketNo));
 
+    let pendingPodDataUrl = b.podImage || '';
+    const compressPodImageFile = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read POD image file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image format for POD.'));
+        img.onload = () => {
+          const maxW = 900;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          let out = canvas.toDataURL('image/jpeg', 0.78);
+          if (out.length > 380000) out = canvas.toDataURL('image/jpeg', 0.55);
+          if (out.length > 440000) return reject(new Error('POD image still too large after compression.'));
+          resolve(out);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    $('pk-pod-file')?.addEventListener('change', async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        pendingPodDataUrl = await compressPodImageFile(file);
+        if ($('pk-pod-preview')) {
+          $('pk-pod-preview').innerHTML = `<img src="${escapeHtml(pendingPodDataUrl)}" alt="POD Preview" style="max-height:130px;border-radius:8px;border:1px solid #cbd5e1;" />`;
+        }
+        $('pk-pod-clear')?.classList.remove('hidden');
+        showToast('POD slip attached. Click Save to upload.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $('pk-pod-clear')?.addEventListener('click', () => {
+      pendingPodDataUrl = '';
+      if ($('pk-pod-file')) $('pk-pod-file').value = '';
+      if ($('pk-pod-preview')) $('pk-pod-preview').innerHTML = '<small style="color:#64748b;">POD removed. Click Save to confirm.</small>';
+      $('pk-pod-clear')?.classList.add('hidden');
+    });
+
     $('pickup-update-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const actualWeight = Number($('pk-actual-wt').value);
@@ -2128,7 +2302,19 @@
         showToast('Consignor and Consignee mobile numbers must be 10-digit Indian numbers.', true);
         return;
       }
-      if (!VALIDATORS.isValidGstin(consignorGst) || !VALIDATORS.isValidGstin(consigneeGst)) {
+      if (!VALIDATORS.isValidPincode($('pk-dest-pin')?.value)) {
+        showToast('Delivery PIN code must be a 6-digit number.', true);
+        return;
+      }
+      if (consignorGst !== (b.consignor?.gstNo || '') && !VALIDATORS.isValidGstin(consignorGst)) {
+        showToast('Invalid Consignor GSTIN or failed 15th-digit GST checksum.', true);
+        return;
+      }
+      if (consigneeGst !== (b.consignee?.gstNo || '') && !VALIDATORS.isValidGstin(consigneeGst)) {
+        showToast('Invalid Consignee GSTIN or failed 15th-digit GST checksum.', true);
+        return;
+      }
+      if (!VALIDATORS.isValidGstinFormat(consignorGst) || !VALIDATORS.isValidGstinFormat(consigneeGst)) {
         showToast('Invalid 15-character GSTIN format.', true);
         return;
       }
@@ -2152,13 +2338,16 @@
         consigneePhone,
         consigneeGst,
         destinationHub: $('pk-dest-hub').value,
+        deliveryPincode: ($('pk-dest-pin')?.value || '').replace(/\s+/g, '').trim(),
         consigneeAddress,
         deliveryBranch: $('pk-del-branch').value.trim(),
         estDelivery: $('pk-est').value.trim(),
         basis: $('pk-basis').value,
         billingCycle: $('pk-cycle').value,
         status: $('pk-status').value,
-        pickupNotes: $('pk-notes').value.trim()
+        pickupNotes: $('pk-notes').value.trim(),
+        podImage: pendingPodDataUrl,
+        podReceiverName: VALIDATORS.stripTags($('pk-pod-receiver')?.value || '')
       };
       if (!ratesLocked) {
         payload.actualWeight = actualWeight;
@@ -2365,16 +2554,20 @@
       });
     });
 
-    // Demo login fill
-    $('fill-demo-login-btn').addEventListener('click', async () => {
+    const loadRegistrationChallenge = async () => {
+      const qEl = $('reg-challenge-question');
+      if (!qEl) return;
       try {
-        const res = await loginCustomer({ identifier: 'abc.traders@example.com', password: 'demo1234' });
-        setCurrentUser(res.user, res.sessionToken);
-        showToast(`Signed in as ${res.user.name}`);
-      } catch (err) {
-        showToast(err.message, true);
+        const res = await fetchHumanChallenge();
+        state.regChallengeId = res.challengeId || '';
+        qEl.textContent = res.question || 'Human Check: Try refresh';
+        if ($('reg-challenge-answer')) $('reg-challenge-answer').value = '';
+      } catch {
+        qEl.textContent = 'Human Check unavailable (click New Check)';
       }
-    });
+    };
+    $('reg-challenge-refresh')?.addEventListener('click', loadRegistrationChallenge);
+    loadRegistrationChallenge();
 
     // Register Form
     $('register-form').addEventListener('submit', async (e) => {
@@ -2386,7 +2579,12 @@
       const city = VALIDATORS.stripTags($('reg-city').value) || 'Patna';
       const gstNo = $('reg-gst').value.trim().toUpperCase();
       const address = VALIDATORS.stripTags($('reg-address').value);
+      const challengeAnswer = ($('reg-challenge-answer')?.value || '').trim();
+      const honeypot = ($('reg-honeypot')?.value || '').trim();
 
+      if (honeypot !== '') {
+        return showToast('Automated submission blocked.', true);
+      }
       if (!VALIDATORS.isValidName(name)) {
         return showToast('Business/Customer Name must be 2–60 valid characters.', true);
       }
@@ -2397,7 +2595,7 @@
         return showToast('Enter a valid email address (e.g. name@company.com).', true);
       }
       if (!VALIDATORS.isValidGstin(gstNo)) {
-        return showToast('GSTIN must be 15 characters with a valid state code (01–38).', true);
+        return showToast('Invalid GSTIN or failed 15th-digit GST checksum verification.', true);
       }
       if (!VALIDATORS.isValidAddress(address)) {
         return showToast('Pickup address must be 10–200 characters and contain valid text.', true);
@@ -2405,12 +2603,27 @@
       if (password.length < 4 || password.length > 100) {
         return showToast('Password must be 4–100 characters.', true);
       }
+      if (!state.regChallengeId || !challengeAnswer) {
+        return showToast('Please answer the Human Check security question.', true);
+      }
 
       try {
-        const res = await registerCustomer({ name, phone, email, password, city, gstNo, address });
+        const res = await registerCustomer({
+          name,
+          phone,
+          email,
+          password,
+          city,
+          gstNo,
+          address,
+          challengeId: state.regChallengeId,
+          challengeAnswer,
+          honeypot
+        });
         setCurrentUser(res.user, res.sessionToken);
         showToast(`Welcome, ${res.user.name}! Your account is registered.`);
       } catch (err) {
+        loadRegistrationChallenge();
         showToast(err.message, true);
       }
     });
@@ -2476,6 +2689,7 @@
         name: VALIDATORS.stripTags($('consignee-name').value),
         phone: $('consignee-phone').value.trim(),
         destinationHub: $('consignee-hub').value,
+        pincode: ($('consignee-pincode')?.value || '').replace(/\s+/g, '').trim(),
         gstNo: $('consignee-gst').value.trim().toUpperCase(),
         address: VALIDATORS.stripTags($('consignee-address').value)
       };
@@ -2486,8 +2700,11 @@
       if (!VALIDATORS.isValidPhone(consignor.phone) || !VALIDATORS.isValidPhone(consignee.phone)) {
         return showToast('Shipper and Consignee mobile numbers must be valid 10-digit numbers (6–9 start).', true);
       }
+      if (!VALIDATORS.isValidPincode(consignee.pincode)) {
+        return showToast('Delivery PIN code must be a 6-digit number.', true);
+      }
       if (!VALIDATORS.isValidGstin(consignor.gstNo) || !VALIDATORS.isValidGstin(consignee.gstNo)) {
-        return showToast('Invalid GSTIN format (15 characters with valid state code 01–38).', true);
+        return showToast('Invalid GSTIN or failed 15th-digit GST checksum verification.', true);
       }
       if (!VALIDATORS.isValidAddress(consignor.address) || !VALIDATORS.isValidAddress(consignee.address)) {
         return showToast('Pickup and delivery addresses must be 10–200 characters.', true);
@@ -2546,10 +2763,16 @@
       }
       const ewayBillRequired = declaredValue > 50000 || Boolean($('opt-eway-required')?.checked) || ewayBillNo !== '';
 
+      const pinInfo = window.SblPincodeService?.getDistrictEstimate(consignee.destinationHub);
+      const pinLookup = consignee.pincode ? window.SblPincodeService?.lookupBiharPincode(consignee.pincode) : null;
+      const estDelivery = (pinLookup && pinLookup.serviceable ? pinLookup.estDelivery : pinInfo?.sla) || '';
+
       try {
         const res = await createBooking({
           consignor,
           consignee,
+          deliveryPincode: consignee.pincode,
+          estDelivery,
           bookingBranch: $('booking-branch').value,
           basis: $('payment-basis').value,
           paymentTerms: VALIDATORS.stripTags($('payment-terms').value),
@@ -2582,12 +2805,6 @@
     });
     $('track-page-btn').addEventListener('click', () => {
       handleTrackLookup($('track-page-input').value);
-    });
-    document.querySelectorAll('.js-quick-track').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        $('hero-docket-input').value = btn.dataset.docket;
-        handleTrackLookup(btn.dataset.docket);
-      });
     });
 
     // Printable Modal Controls
@@ -2737,6 +2954,130 @@
     $('eway-bill-no')?.addEventListener('input', syncBookingEwayUi);
     $('opt-eway-required')?.addEventListener('change', syncBookingEwayUi);
     syncBookingEwayUi();
+
+    // Pincode Serviceability & Transit Checker + Booking PIN Auto-Detection
+    const applyBookingPincode = () => {
+      const pin = ($('consignee-pincode')?.value || '').replace(/\s+/g, '').trim();
+      const hint = $('booking-pincode-hint');
+      if (!hint || !window.SblPincodeService) return;
+      if (pin.length < 6) {
+        hint.classList.add('hidden');
+        hint.classList.remove('oda');
+        return;
+      }
+      const res = window.SblPincodeService.lookupBiharPincode(pin);
+      hint.classList.remove('hidden');
+      if (!res.serviceable) {
+        hint.classList.add('oda');
+        hint.textContent = res.message;
+        return;
+      }
+      if ($('consignee-hub') && [...$('consignee-hub').options].some((o) => o.value === res.district)) {
+        $('consignee-hub').value = res.district;
+      }
+      if ($('opt-oda')) {
+        $('opt-oda').checked = Boolean(res.odaSuggested);
+        updateLiveSummary();
+      }
+      hint.classList.toggle('oda', Boolean(res.odaSuggested));
+      hint.textContent = res.message;
+    };
+    $('consignee-pincode')?.addEventListener('input', applyBookingPincode);
+    $('consignee-hub')?.addEventListener('change', () => {
+      const hub = $('consignee-hub')?.value;
+      const hint = $('booking-pincode-hint');
+      if (!hint || !window.SblPincodeService || ($('consignee-pincode')?.value || '').length === 6) return;
+      const info = window.SblPincodeService.getDistrictEstimate(hub);
+      hint.classList.remove('hidden', 'oda');
+      hint.textContent = `${hub}: Est. Transit Time ${info.sla} (${info.zone})`;
+    });
+
+    $('pincode-checker-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const box = $('pin-check-result');
+      if (!box || !window.SblPincodeService) return;
+      const pin = $('pin-check-input')?.value || '';
+      const res = window.SblPincodeService.lookupBiharPincode(pin);
+      box.classList.remove('hidden', 'warn');
+      if (!res.valid || !res.serviceable) {
+        box.classList.add('warn');
+        box.textContent = res.message;
+        return;
+      }
+      if (res.odaSuggested) box.classList.add('warn');
+      box.innerHTML = `
+        <div>${escapeHtml(res.message)}</div>
+        <div style="margin-top:6px;"><button type="button" id="use-checked-pin-btn" class="btn btn-xs btn-primary">Use PIN ${escapeHtml(res.pincode)} in Booking Form →</button></div>
+      `;
+      $('use-checked-pin-btn')?.addEventListener('click', () => {
+        if ($('consignee-pincode')) $('consignee-pincode').value = res.pincode;
+        applyBookingPincode();
+        $('booking')?.scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+
+    // Public Quick Rate & GST Calculator (No Login Needed)
+    const qDistrict = $('qcalc-district');
+    if (qDistrict && $('consignee-hub')) {
+      qDistrict.innerHTML = $('consignee-hub').innerHTML;
+      qDistrict.value = 'Patna';
+    }
+    const updateQuickCalc = () => {
+      const out = $('qcalc-output');
+      if (!out) return;
+      const dist = qDistrict?.value || 'Patna';
+      const qty = Math.max(1, Math.round(Number($('qcalc-qty')?.value || 1)));
+      const uw = Math.max(0.1, Number($('qcalc-wt')?.value || 1));
+      const l = Math.max(1, Number($('qcalc-l')?.value || 1));
+      const b = Math.max(1, Number($('qcalc-b')?.value || 1));
+      const h = Math.max(1, Number($('qcalc-h')?.value || 1));
+      const lp = Math.max(0, Math.min(50, Math.round(Number($('qcalc-load')?.value || 0))));
+      const up = Math.max(0, Math.min(50, Math.round(Number($('qcalc-unload')?.value || 0))));
+      const oda = Boolean($('qcalc-oda')?.checked);
+      const approxWt = roundMoney(qty * uw);
+      const volWt = roundMoney((qty * l * b * h) / 5000);
+      const p = computePricing({
+        approxWeight: approxWt,
+        volumetricWeight: volWt,
+        includeLoading: lp > 0,
+        includeUnloading: up > 0,
+        loadingPersons: lp || 1,
+        unloadingPersons: up || 1,
+        includeOda: oda
+      });
+      const sla = window.SblPincodeService?.getDistrictEstimate(dist)?.sla || '1–2 Days';
+      out.innerHTML = `
+        <div>
+          <strong>Chargeable Wt: ${p.chargeableWeight.toFixed(2)} Kg</strong> (Approx ${approxWt.toFixed(1)} / Vol ${volWt.toFixed(1)}) • Est. Transit: <strong>${escapeHtml(sla)}</strong><br/>
+          <span>Freight ${formatINR(p.freight)} + Handling ${formatINR(p.loading + p.unloading)} + GST ${formatINR(p.sgst + p.cgst)} = <strong style="font-size:0.98rem;color:#0b3d91;">${formatINR(p.grandTotal)}</strong></span>
+        </div>
+        <button type="button" id="qcalc-proceed-btn" class="btn btn-xs btn-accent">Book with These Details →</button>
+      `;
+      $('qcalc-proceed-btn')?.addEventListener('click', () => {
+        if ($('consignee-hub')) $('consignee-hub').value = dist;
+        if ($('opt-loading')) $('opt-loading').checked = lp > 0;
+        if ($('opt-loading-persons') && lp > 0) $('opt-loading-persons').value = String(lp);
+        if ($('opt-unloading')) $('opt-unloading').checked = up > 0;
+        if ($('opt-unloading-persons') && up > 0) $('opt-unloading-persons').value = String(up);
+        if ($('opt-oda')) $('opt-oda').checked = oda;
+        state.goodsItems[0] = {
+          ...(state.goodsItems[0] || { article: '', unit: 'Boxes' }),
+          qty,
+          length: l,
+          breadth: b,
+          height: h,
+          unitWeight: uw,
+          approxWeight: approxWt
+        };
+        renderGoodsItems();
+        $('booking')?.scrollIntoView({ behavior: 'smooth' });
+      });
+    };
+    ['qcalc-district', 'qcalc-qty', 'qcalc-wt', 'qcalc-l', 'qcalc-b', 'qcalc-h', 'qcalc-load', 'qcalc-unload', 'qcalc-oda'].forEach((id) => {
+      $(id)?.addEventListener('input', updateQuickCalc);
+      $(id)?.addEventListener('change', updateQuickCalc);
+    });
+    updateQuickCalc();
   }
 
   function boot() {

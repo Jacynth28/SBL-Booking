@@ -96,15 +96,9 @@
 
             <form id="hero-track-form" class="hero-track-form" novalidate>
               <label for="hero-docket-input" class="sr-only">Docket Number</label>
-              <input id="hero-docket-input" type="text" maxlength="40" placeholder="Enter Docket No. (e.g. SBL2026120001)" />
+              <input id="hero-docket-input" type="text" maxlength="40" placeholder="Enter your Docket No. (e.g. SBL/26-27/...)" />
               <button type="submit" class="btn btn-accent">Track</button>
             </form>
-
-            <div class="sample-docket-links">
-              <span>Try sample:</span>
-              <button type="button" class="link-chip js-quick-track" data-docket="SBL2026120001">SBL2026120001</button>
-              <button type="button" class="link-chip js-quick-track" data-docket="SBL2026120002">SBL2026120002</button>
-            </div>
 
             <div class="service-pillars">
               <div class="pillar"><span>🚚</span> Transport</div>
@@ -150,6 +144,64 @@
             <p>At pickup, South Bihar Logistics enters actual weight, LR No., Vehicle No., driver details, and updates transit status.</p>
           </article>
         </div>
+
+        <!-- Enterprise Tools: Bihar Pincode Checker + Instant Public Rate Calculator -->
+        <div class="enterprise-tools-grid">
+          <div class="tool-card">
+            <div class="tool-card-head">
+              <span class="mini-pill">BIHAR NETWORK COVERAGE</span>
+              <h3>Pincode Serviceability &amp; Transit Time Checker</h3>
+              <p>Check delivery reach, estimated transit days from Patna HQ, and ODA status for any 6-digit Bihar PIN code.</p>
+            </div>
+            <form id="pincode-checker-form" class="pin-check-form" novalidate>
+              <label for="pin-check-input" class="sr-only">Bihar Delivery PIN Code</label>
+              <input id="pin-check-input" type="tel" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit Bihar PIN (e.g. 800001, 844101)" />
+              <button type="submit" class="btn btn-primary">Check Pincode</button>
+            </form>
+            <div id="pin-check-result" class="pin-check-result hidden"></div>
+            <div class="branch-sla-strip">
+              <div><strong>Patna HQ Cutoff:</strong> Daily 6:00 PM Dispatch</div>
+              <div><strong>Registered Office:</strong> Hajipur, Vaishali</div>
+              <div><strong>Support:</strong> <a href="https://wa.me/919155014226" target="_blank" rel="noopener noreferrer">WhatsApp Care (+91 9155014226)</a></div>
+            </div>
+          </div>
+
+          <div class="tool-card">
+            <div class="tool-card-head">
+              <span class="mini-pill">INSTANT FREIGHT ESTIMATOR</span>
+              <h3>Quick Rate &amp; GST Calculator (No Login Needed)</h3>
+              <p>Enter 1 box dimensions &amp; weight to check estimated freight before booking.</p>
+            </div>
+            <div class="quick-calc-grid">
+              <div class="field">
+                <label for="qcalc-district">Delivery District</label>
+                <select id="qcalc-district"></select>
+              </div>
+              <div class="field">
+                <label for="qcalc-qty">Qty (Boxes)</label>
+                <input id="qcalc-qty" type="number" min="1" max="10000" value="5" />
+              </div>
+              <div class="field">
+                <label for="qcalc-wt">Wt / Box (Kg)</label>
+                <input id="qcalc-wt" type="number" min="0.1" max="50000" step="0.1" value="12" />
+              </div>
+              <div class="field">
+                <label for="qcalc-dims">1 Box L×B×H (cm)</label>
+                <div style="display:flex;gap:4px;">
+                  <input id="qcalc-l" type="number" min="1" max="500" value="40" aria-label="Calc Length" />
+                  <input id="qcalc-b" type="number" min="1" max="500" value="30" aria-label="Calc Breadth" />
+                  <input id="qcalc-h" type="number" min="1" max="500" value="25" aria-label="Calc Height" />
+                </div>
+              </div>
+            </div>
+            <div class="quick-calc-opts">
+              <label for="qcalc-load">Load Persons: <input id="qcalc-load" type="number" min="0" max="50" value="1" /></label>
+              <label for="qcalc-unload">Unload Persons: <input id="qcalc-unload" type="number" min="0" max="50" value="1" /></label>
+              <label for="qcalc-oda"><input id="qcalc-oda" type="checkbox" /> ODA (+₹800)</label>
+            </div>
+            <div id="qcalc-output" class="qcalc-output"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -168,13 +220,11 @@
             <div class="auth-intro">
               <span class="mini-pill">CUSTOMER PORTAL</span>
               <h3>Sign in or Register to Book</h3>
-              <p>Your shipper details are saved securely for instant repeat bookings and full monthly tracking.</p>
-              <div class="demo-creds-box">
-                <div>
-                  <strong>Quick Demo Account:</strong>
-                  <code>abc.traders@example.com</code> / <code>demo1234</code>
-                </div>
-                <button type="button" id="fill-demo-login-btn" class="btn btn-sm btn-secondary">Auto-Fill &amp; Sign In</button>
+              <p>Your shipper details are saved securely for instant repeat bookings and full monthly tracking across all 38 districts of Bihar.</p>
+              <div class="trust-badges-list">
+                <div>✓ Server-verified GSTIN &amp; GST (5% FCM / RCM) billing</div>
+                <div>✓ Instant Printable Docket, Challan &amp; Tax Invoice</div>
+                <div>✓ Proof of Delivery (POD) &amp; Live 5-Step Tracking</div>
               </div>
             </div>
 
@@ -208,13 +258,24 @@
                     <input id="reg-city" type="text" maxlength="60" value="Patna" placeholder="e.g. Patna / Hajipur" />
                   </div>
                   <div class="field">
-                    <label for="reg-gst">GST No. (Optional)</label>
-                    <input id="reg-gst" type="text" maxlength="15" pattern="(0[1-9]|[12][0-9]|3[0-8])[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]" placeholder="e.g. 10ABCDE1234F1Z5" />
+                    <label for="reg-gst">GST No. (Optional — Checksum Verified)</label>
+                    <input id="reg-gst" type="text" maxlength="15" placeholder="e.g. 10GUXPK9546L1ZQ" />
                   </div>
                 </div>
                 <div class="field">
                   <label for="reg-address">Full Pickup Address *</label>
                   <input id="reg-address" type="text" minlength="10" maxlength="200" placeholder="Shop/Plot No., Road, Area, District, PIN" required />
+                </div>
+                <div class="hp-field" aria-hidden="true">
+                  <label for="reg-honeypot">Website</label>
+                  <input id="reg-honeypot" type="text" tabindex="-1" autocomplete="off" />
+                </div>
+                <div class="human-check-box">
+                  <label for="reg-challenge-answer" id="reg-challenge-question">Human Check: Loading...</label>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <input id="reg-challenge-answer" type="text" maxlength="8" inputmode="numeric" placeholder="Answer" required style="width:110px;" />
+                    <button type="button" id="reg-challenge-refresh" class="btn btn-xs btn-outline-dark">New Check</button>
+                  </div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block">Register &amp; Continue to Booking</button>
               </form>
@@ -276,7 +337,7 @@
                     </div>
                     <div class="field">
                       <label for="shipper-gst">GST No. (Optional)</label>
-                      <input id="shipper-gst" type="text" maxlength="15" pattern="(0[1-9]|[12][0-9]|3[0-8])[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]" placeholder="10XXXXX..." />
+                      <input id="shipper-gst" type="text" maxlength="15" placeholder="15-char GSTIN (checksum checked)" />
                     </div>
                   </div>
                   <div class="field">
@@ -342,16 +403,21 @@
                   </div>
                   <div class="form-grid-2">
                     <div class="field">
-                      <label for="consignee-gst">Receiver GST (Optional)</label>
-                      <input id="consignee-gst" type="text" maxlength="15" pattern="(0[1-9]|[12][0-9]|3[0-8])[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]" placeholder="Optional (15-char GSTIN)" />
+                      <label for="consignee-pincode">Delivery PIN Code (Auto-Detects District &amp; ODA)</label>
+                      <input id="consignee-pincode" type="tel" maxlength="6" inputmode="numeric" placeholder="e.g. 800001 or 844101" />
                     </div>
                     <div class="field">
-                      <label for="booking-branch">Booking Branch</label>
-                      <select id="booking-branch">
-                        <option value="Patna-HQ">Patna-HQ</option>
-                        <option value="Hajipur Branch">Hajipur Branch</option>
-                      </select>
+                      <label for="consignee-gst">Receiver GST (Optional)</label>
+                      <input id="consignee-gst" type="text" maxlength="15" placeholder="Optional (15-char GSTIN)" />
                     </div>
+                  </div>
+                  <div id="booking-pincode-hint" class="booking-pin-hint hidden"></div>
+                  <div class="field">
+                    <label for="booking-branch">Booking Branch</label>
+                    <select id="booking-branch">
+                      <option value="Patna-HQ">Patna-HQ</option>
+                      <option value="Hajipur Branch">Hajipur Branch</option>
+                    </select>
                   </div>
                   <div class="field">
                     <label for="consignee-address">Delivery Address *</label>
@@ -550,7 +616,7 @@
 
         <div class="track-search-bar">
           <label for="track-page-input" class="sr-only">Search by Docket Number</label>
-          <input id="track-page-input" type="text" maxlength="40" placeholder="Search by Docket Number (e.g. SBL2026120001)" />
+          <input id="track-page-input" type="text" maxlength="40" placeholder="Search by Docket Number (e.g. SBL/26-27/...)" />
           <button type="button" id="track-page-btn" class="btn btn-primary">Search Docket</button>
         </div>
 
@@ -632,6 +698,7 @@
         </div>
         <div class="toolbar-actions">
           <button type="button" id="docket-edit-btn" class="btn btn-sm btn-accent hidden">Edit Docket / Vehicle &amp; Pickup</button>
+          <a id="whatsapp-share-btn" href="https://wa.me/919155014226" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-whatsapp">Share on WhatsApp</a>
           <button type="button" id="print-doc-btn" class="btn btn-primary btn-sm">
             Print / Save PDF
           </button>
@@ -817,6 +884,7 @@
     </section>
   </div>
 
+  <script src="bihar-pincodes.js"></script>
   <script src="excel-export.js"></script>
   <script src="app.js"></script>
 </body>

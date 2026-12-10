@@ -30,7 +30,7 @@ const COMPANY = {
 
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://umvfqspksfdnnlxnfwry.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; connect-src 'self' https://umvfqspksfdnnlxnfwry.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -131,6 +131,11 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (pathname === '/api/auth/challenge' && req.method === 'GET') {
+      const data = await callSupabaseRpc('sbl_issue_challenge', {});
+      return sendJson(res, 200, data);
+    }
+
     if (pathname === '/api/auth/register' && req.method === 'POST') {
       const body = await readBody(req);
       const data = await callSupabaseRpc('sbl_register', {
@@ -140,7 +145,10 @@ const server = http.createServer(async (req, res) => {
         p_address: String(body.address || '').trim(),
         p_gst_no: String(body.gstNo || '').trim().toUpperCase(),
         p_city: String(body.city || 'Patna').trim(),
-        p_password: String(body.password || '')
+        p_password: String(body.password || ''),
+        p_challenge_id: String(body.challengeId || '').trim(),
+        p_challenge_answer: String(body.challengeAnswer || '').trim(),
+        p_honeypot: String(body.honeypot || '').trim()
       });
       return sendJson(res, 201, data);
     }
@@ -202,24 +210,6 @@ const server = http.createServer(async (req, res) => {
         p_reason: String(body.reason || 'Duplicate entry').trim()
       });
       return sendJson(res, 200, data);
-    }
-
-    if (pathname === '/api/admin/clients' && req.method === 'GET') {
-      const token = String(req.headers['x-admin-token'] || urlObj.searchParams.get('sessionToken') || '').trim();
-      const data = await callSupabaseRpc('sbl_admin_get_clients', {
-        p_session_token: token
-      });
-      return sendJson(res, 200, data);
-    }
-
-    if (pathname === '/api/admin/book-on-behalf' && req.method === 'POST') {
-      const body = await readBody(req);
-      const token = String(req.headers['x-admin-token'] || body.sessionToken || '').trim();
-      const data = await callSupabaseRpc('sbl_admin_create_booking_on_behalf', {
-        p_session_token: token,
-        p_payload: body
-      });
-      return sendJson(res, 201, data);
     }
 
     if (pathname === '/api/bookings/track-verified' && req.method === 'POST') {
