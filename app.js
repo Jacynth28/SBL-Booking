@@ -1119,13 +1119,123 @@
     `;
   }
 
+  function renderDocketDetailsHtml(b) {
+    const volWt = Number(b.volumetricWeight || computeVolumetricWeight(b.items));
+    const p = b.pricing || computePricing({ ...b, volumetricWeight: volWt });
+    const chargeableWt = Number(p.chargeableWeight || p.billableWeight || b.actualWeight || b.approxWeight);
+    const itemsRows = (b.items || [])
+      .map((it, idx) => {
+        const uw = it.unitWeight ? `${Number(it.unitWeight).toFixed(2)} kg` : '—';
+        const rowVol = roundMoney((Number(it.qty || 0) * Number(it.length || 0) * Number(it.breadth || 0) * Number(it.height || 0)) / 5000);
+        return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${escapeHtml(it.article)}</strong></td>
+          <td>${escapeHtml(it.qty)} ${escapeHtml(it.unit || 'Boxes')}</td>
+          <td>${Number(it.length || 0)} × ${Number(it.breadth || 0)} × ${Number(it.height || 0)} cm</td>
+          <td>${uw}</td>
+          <td><strong>${Number(it.approxWeight || 0).toFixed(2)} kg</strong></td>
+          <td>${rowVol.toFixed(2)} kg</td>
+        </tr>`;
+      })
+      .join('');
+
+    return `
+      <div class="docket-details-sheet">
+        <div class="dd-head">
+          <div>
+            <span class="mini-label">FULL DOCKET OVERVIEW &amp; RECORDS</span>
+            <h2>${escapeHtml(b.docketNo)}</h2>
+            <div style="font-size:0.8rem;color:#475569;">
+              Invoice No: <code>${escapeHtml(b.invoiceNo || '—')}</code> • Booked: <strong>${formatDateTime(b.createdAt)}</strong> • By: <strong>${escapeHtml(b.bookedBy || 'Customer (Self)')}</strong>
+            </div>
+            <div style="margin-top:6px;">
+              <span class="status-pill ${getStatusBadgeClass(b.status)}">${escapeHtml(b.status)}</span>
+              <span style="margin-left:8px;font-size:0.78rem;color:#334155;">Payment: <strong>${escapeHtml(b.basis || 'To Pay')}</strong> (${escapeHtml(getBookingBillingCycle(b))})</span>
+            </div>
+          </div>
+          <div class="dd-quick-actions no-print">
+            <button type="button" class="btn btn-sm btn-primary js-switch-doc" data-mode="docket">Customer Booking Confirmation</button>
+            <button type="button" class="btn btn-sm btn-outline-dark js-switch-doc" data-mode="invoice">Tax Invoice / Bill</button>
+          </div>
+        </div>
+
+        <div class="dd-grid">
+          <div class="dd-card">
+            <h4>Shipper (Consignor)</h4>
+            <div class="dd-kv"><strong>Name:</strong> ${escapeHtml(b.consignor?.name)}</div>
+            <div class="dd-kv"><strong>Mobile:</strong> ${escapeHtml(b.consignor?.phone)}</div>
+            <div class="dd-kv"><strong>GSTIN:</strong> ${escapeHtml(b.consignor?.gstNo || 'N/A')}</div>
+            <div class="dd-kv"><strong>Pickup Address:</strong> ${escapeHtml(b.consignor?.address)}</div>
+          </div>
+          <div class="dd-card">
+            <h4>Consignee (Receiver)</h4>
+            <div class="dd-kv"><strong>Name:</strong> ${escapeHtml(b.consignee?.name)}</div>
+            <div class="dd-kv"><strong>Mobile:</strong> ${escapeHtml(b.consignee?.phone)}</div>
+            <div class="dd-kv"><strong>Destination Hub:</strong> ${escapeHtml(b.consignee?.destinationHub)}</div>
+            <div class="dd-kv"><strong>GSTIN:</strong> ${escapeHtml(b.consignee?.gstNo || 'N/A')}</div>
+            <div class="dd-kv"><strong>Delivery Address:</strong> ${escapeHtml(b.consignee?.address)}</div>
+          </div>
+          <div class="dd-card">
+            <h4>Dispatch, Vehicle &amp; Staff Assignment</h4>
+            <div class="dd-kv"><strong>Route:</strong> ${escapeHtml(b.bookingBranch || 'Patna-HQ')} → ${escapeHtml(b.deliveryBranch || b.consignee?.destinationHub)}</div>
+            <div class="dd-kv"><strong>Vehicle No.:</strong> ${escapeHtml(b.vehicleNo || 'Not Assigned')}</div>
+            <div class="dd-kv"><strong>Driver Name:</strong> ${escapeHtml(b.driverName || '—')}</div>
+            <div class="dd-kv"><strong>LR No.:</strong> ${escapeHtml(b.lrNo || 'Pending Pickup')}</div>
+            <div class="dd-kv"><strong>Assigned By:</strong> ${escapeHtml(b.assignedBy || '—')}</div>
+            <div class="dd-kv"><strong>Est. Delivery:</strong> ${escapeHtml(b.estDelivery || '1-2 Days')} • <strong>Mode:</strong> ${escapeHtml(b.mode || 'Pending')}</div>
+            ${b.pickupNotes ? `<div class="dd-kv"><strong>Remarks:</strong> ${escapeHtml(b.pickupNotes)}</div>` : ''}
+          </div>
+          <div class="dd-card">
+            <h4>Weight &amp; Billing Breakdown</h4>
+            <div class="dd-kv"><strong>Approx Weight:</strong> ${Number(b.approxWeight || 0).toFixed(2)} kg • <strong>Volumetric Wt:</strong> ${volWt.toFixed(2)} kg</div>
+            <div class="dd-kv"><strong>Actual Weight:</strong> ${b.actualWeight ? `${Number(b.actualWeight).toFixed(2)} kg` : 'Pending Pickup'} • <strong>Chargeable:</strong> ${chargeableWt.toFixed(2)} kg</div>
+            <div class="dd-kv"><strong>Freight (@₹${p.ratePerKg}/kg):</strong> ${formatINR(p.freight)}</div>
+            <div class="dd-kv"><strong>Loading (${p.loadingPersons ?? (b.includeLoading !== false ? 1 : 0)}p) + Unloading (${p.unloadingPersons ?? (b.includeUnloading !== false ? 1 : 0)}p):</strong> ${formatINR((p.loading || 0) + (p.unloading || 0))}${p.oda > 0 ? ` • <strong>ODA:</strong> ${formatINR(p.oda)}` : ''}</div>
+            <div class="dd-kv"><strong>Sub Total:</strong> ${formatINR(p.subTotal)} • <strong>GST (5%${b.rcmApplicable ? ' RCM' : ''}):</strong> ${formatINR(roundMoney((p.sgst || 0) + (p.cgst || 0) + (p.igst || 0)))}</div>
+            <div class="dd-kv" style="font-size:1rem;color:#0b3d91;margin-top:4px;"><strong>Grand Total: ${formatINR(p.grandTotal)}</strong></div>
+          </div>
+        </div>
+
+        <table class="dd-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Article Description</th>
+              <th>Qty &amp; Unit</th>
+              <th>1 Box (L × B × H)</th>
+              <th>Wt / Box</th>
+              <th>Total Approx Wt</th>
+              <th>Total Vol. Wt</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsRows}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
   function openDocumentModal(booking, mode = 'docket') {
     state.activeDocBooking = booking;
     state.activeDocMode = mode;
+    $('tab-docket-details')?.classList.toggle('active', mode === 'details');
     $('tab-docket-copy').classList.toggle('active', mode === 'docket');
     $('tab-invoice-copy').classList.toggle('active', mode === 'invoice');
-    $('printable-document-area').innerHTML =
-      mode === 'invoice' ? renderInvoiceHtml(booking) : renderDocketHtml(booking);
+    const area = $('printable-document-area');
+    if (mode === 'details') {
+      area.innerHTML = renderDocketDetailsHtml(booking);
+    } else if (mode === 'invoice') {
+      area.innerHTML = renderInvoiceHtml(booking);
+    } else {
+      area.innerHTML = renderDocketHtml(booking);
+    }
+    area.querySelectorAll('.js-switch-doc').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.activeDocBooking) openDocumentModal(state.activeDocBooking, btn.dataset.mode);
+      });
+    });
     $('docket-modal').classList.remove('hidden');
   }
 
@@ -1267,7 +1377,7 @@
                 const p = b.pricing || computePricing(b);
                 return `
               <tr>
-                <td><strong><code>${escapeHtml(b.docketNo)}</code></strong></td>
+                <td><button type="button" class="docket-link-btn js-open-cust-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="details" title="View Docket Details, Customer Copy & Tax Invoice"><code>${escapeHtml(b.docketNo)}</code></button></td>
                 <td>${formatDateTime(b.createdAt)}</td>
                 <td><strong>${escapeHtml(b.consignee.name)}</strong><br/><small>${escapeHtml(b.consignee.destinationHub)}</small></td>
                 <td>${escapeHtml(first.article || 'Cargo')}<br/><small>${first.length || 0}×${first.breadth || 0}×${first.height || 0} cm</small></td>
@@ -1406,12 +1516,19 @@
 
     const badge = $('admin-status-badge');
     if (badge) {
-      badge.textContent = `${activeRows.length} in ${dateFilter || (month === 'ALL' ? 'All' : month)} • ${pendingPickups} Pickup`;
+      badge.textContent = `${state.adminBookings.length} Total • ${pendingPickups} Pickup`;
+    }
+
+    const totalDocketsCount = state.adminBookings.length;
+    const voidedAllCount = totalDocketsCount - activeAll.length;
+    const docketsSummaryEl = $('admin-total-dockets-summary');
+    if (docketsSummaryEl) {
+      docketsSummaryEl.textContent = `Total Dockets: ${totalDocketsCount} (Active: ${activeAll.length}${voidedAllCount > 0 ? ` • Voided: ${voidedAllCount}` : ''}) — Showing ${rows.length} in current view`;
     }
 
     $('admin-kpi-grid').innerHTML = `
       <div class="kpi-card"><span>Today's Bookings (${formatDateOnly(new Date().toISOString())})</span><strong>${todayRows.length}</strong><div style="font-size:0.74rem;color:#64748b;">${formatINR(todayRevenue)}</div></div>
-      <div class="kpi-card"><span>Filtered Bookings (${dateFilter || formatMonthLabel(month)})</span><strong>${activeRows.length}</strong><div style="font-size:0.74rem;color:#b45309;">${pendingPickups} Pending Pickup</div></div>
+      <div class="kpi-card"><span>Total Dockets (All / Filtered)</span><strong>${totalDocketsCount} <small style="font-size:0.78rem;font-weight:600;color:#475569;">(${rows.length} shown)</small></strong><div style="font-size:0.74rem;color:#b45309;">${pendingPickups} Pending Pickup</div></div>
       <div class="kpi-card"><span>Total Billing (incl. GST)</span><strong>${formatINR(totalRevenue)}</strong><div style="font-size:0.74rem;color:#64748b;">Cargo: ${totalWeight.toLocaleString('en-IN')} Kg</div></div>
       <div class="kpi-card"><span>Monthly vs Per-Day Pay</span><strong>${formatINR(monthlyPayTotal)}</strong><div style="font-size:0.74rem;color:#64748b;">Per-Day/1-Time: ${formatINR(perDayPayTotal)}</div></div>
       <div class="kpi-card"><span>Repeat Customers (2+ Trips)</span><strong style="color:#15803d;">${repeatClientCount}</strong><div style="font-size:0.74rem;color:#64748b;">${Math.round((repeatClientCount / Math.max(1, repeatClientCount + oneTimeClientCount)) * 100)}% of clients</div></div>
@@ -1523,7 +1640,7 @@
         return `
         <tr>
           <td>
-            <strong><code>${escapeHtml(b.docketNo)}</code></strong><br/>
+            <button type="button" class="docket-link-btn js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="details" title="Click to open Docket Details, Customer Copy &amp; Tax Invoice"><code>${escapeHtml(b.docketNo)}</code></button><br/>
             <small>${formatDateTime(b.createdAt)}</small><br/>
             <small style="color:#475569;">By: ${escapeHtml(b.bookedBy || 'Customer (Self)')}</small>
           </td>
@@ -1561,9 +1678,9 @@
           <td>
             <div class="admin-row-actions">
               <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">Assign / Edit</button>
-              <button type="button" class="btn btn-xs btn-secondary js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="docket">Docket</button>
-              <button type="button" class="btn btn-xs btn-outline-dark js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="invoice">Tax Bill</button>
-              ${b.status !== 'Delivered' ? `<button type="button" class="btn btn-xs btn-danger-outline js-admin-delete" data-docket="${escapeHtml(b.docketNo)}">Delete</button>` : ''}
+              <button type="button" class="btn btn-xs btn-secondary js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="docket">Customer Copy</button>
+              <button type="button" class="btn btn-xs btn-outline-dark js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="invoice">Tax Invoice</button>
+              <button type="button" class="btn btn-xs btn-danger-outline js-admin-delete" data-docket="${escapeHtml(b.docketNo)}">Delete</button>
             </div>
           </td>
         </tr>
@@ -1602,18 +1719,20 @@
   }
 
   async function handleAdminDelete(docketNo) {
+    const existing = state.adminBookings.find((x) => x.docketNo === docketNo);
+    const extraWarn = existing?.status === 'Delivered' ? '\nWarning: This docket is currently marked Delivered.' : '';
     const confirmed = window.confirm(
-      `Permanently delete booking ${docketNo} (duplicate entry)?\n\nThis removes the booking from the list while preserving an audit record.`
+      `Permanently delete docket ${docketNo}?${extraWarn}\n\nThis removes the booking from the list while preserving an audit record.`
     );
     if (!confirmed) return;
     try {
-      await deleteAdminBooking(docketNo, 'Duplicate entry');
+      await deleteAdminBooking(docketNo, 'Admin deleted entry');
       if (state.editingDocket === docketNo) {
         state.editingDocket = null;
         $('admin-pickup-editor').classList.add('hidden');
         $('admin-pickup-editor').innerHTML = '';
       }
-      showToast(`Deleted duplicate booking ${docketNo}.`);
+      showToast(`Deleted docket ${docketNo}.`);
       await loadAdminBookings();
       refreshCustomerBookings();
     } catch (err) {
@@ -1723,13 +1842,13 @@
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;">
-          ${b.status !== 'Delivered' ? `
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <label for="pk-void-reason" class="sr-only">Void Reason</label>
-            <input id="pk-void-reason" type="text" maxlength="120" placeholder="Void reason (min 5 chars)" style="border:1px solid #fca5a5;border-radius:8px;padding:6px 10px;font-size:0.82rem;" />
-            <button type="button" id="pk-void-btn" class="btn btn-xs btn-outline-dark" style="border-color:#dc2626;color:#991b1b;">Void Booking</button>
-            <button type="button" id="pk-delete-btn" class="btn btn-xs btn-danger-outline">Delete Duplicate</button>
-          </div>` : '<div></div>'}
+            ${b.status !== 'Delivered' ? `
+              <label for="pk-void-reason" class="sr-only">Void Reason</label>
+              <input id="pk-void-reason" type="text" maxlength="120" placeholder="Void reason (min 5 chars)" style="border:1px solid #fca5a5;border-radius:8px;padding:6px 10px;font-size:0.82rem;" />
+              <button type="button" id="pk-void-btn" class="btn btn-xs btn-outline-dark" style="border-color:#dc2626;color:#991b1b;">Void Booking</button>` : ''}
+            <button type="button" id="pk-delete-btn" class="btn btn-xs btn-danger-outline">Delete Docket</button>
+          </div>
           <button type="submit" class="btn btn-sm btn-primary">Save Pickup Details &amp; Recalculate Bill</button>
         </div>
       </form>
@@ -2194,6 +2313,9 @@
     });
 
     // Printable Modal Controls
+    $('tab-docket-details')?.addEventListener('click', () => {
+      if (state.activeDocBooking) openDocumentModal(state.activeDocBooking, 'details');
+    });
     $('tab-docket-copy').addEventListener('click', () => {
       if (state.activeDocBooking) openDocumentModal(state.activeDocBooking, 'docket');
     });
@@ -2300,6 +2422,14 @@
     $('admin-date-filter')?.addEventListener('change', renderAdminDashboard);
     $('admin-date-clear')?.addEventListener('click', () => {
       if ($('admin-date-filter')) $('admin-date-filter').value = '';
+      renderAdminDashboard();
+    });
+    $('admin-show-all-dockets')?.addEventListener('click', () => {
+      if ($('admin-month-select')) $('admin-month-select').value = 'ALL';
+      if ($('admin-date-filter')) $('admin-date-filter').value = '';
+      if ($('admin-status-filter')) $('admin-status-filter').value = 'ALL';
+      if ($('admin-cycle-filter')) $('admin-cycle-filter').value = 'ALL';
+      if ($('admin-search-input')) $('admin-search-input').value = '';
       renderAdminDashboard();
     });
     $('admin-status-filter').addEventListener('change', renderAdminDashboard);

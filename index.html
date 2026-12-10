@@ -601,8 +601,9 @@
     <div class="modal-sheet docket-sheet">
       <div class="modal-toolbar no-print">
         <div class="doc-switch-tabs">
-          <button type="button" id="tab-docket-copy" class="doc-tab active">Confirmation Docket Copy</button>
-          <button type="button" id="tab-invoice-copy" class="doc-tab">Consignment Note / Tax Bill</button>
+          <button type="button" id="tab-docket-details" class="doc-tab">Docket Details</button>
+          <button type="button" id="tab-docket-copy" class="doc-tab active">Customer Booking Confirmation</button>
+          <button type="button" id="tab-invoice-copy" class="doc-tab">Tax Invoice / Bill</button>
         </div>
         <div class="toolbar-actions">
           <button type="button" id="print-doc-btn" class="btn btn-primary btn-sm">
@@ -898,6 +899,15 @@
 
         <!-- Pickup & Vehicle Assignment Edit Subpanel -->
         <div id="admin-pickup-editor" class="pickup-editor hidden"></div>
+
+        <!-- Total Dockets Bar -->
+        <div class="admin-dockets-bar">
+          <div>
+            <strong id="admin-total-dockets-summary">Total Dockets: 0</strong>
+            <span class="dockets-bar-hint">Click any <strong>Docket No.</strong> to open Docket Details, Customer Booking Confirmation &amp; Tax Invoice, or use Delete to remove an entry.</span>
+          </div>
+          <button type="button" id="admin-show-all-dockets" class="btn btn-xs btn-outline-dark">Show All Dockets</button>
+        </div>
 
         <!-- Full Bookings Table -->
         <div class="admin-table-wrap">
