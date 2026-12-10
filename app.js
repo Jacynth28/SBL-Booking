@@ -43,7 +43,6 @@
     userToken: null,
     adminToken: null,
     adminBookings: [],
-    adminClients: [],
     customerBookings: [],
     goodsItems: [
       { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', unitWeight: '', approxWeight: '' }
@@ -578,37 +577,6 @@
     }
   }
 
-  async function fetchAdminClients(sessionToken) {
-    try {
-      const data = await apiRequest('/api/admin/clients', {
-        headers: { 'x-admin-token': sessionToken }
-      });
-      return data.clients || [];
-    } catch (err) {
-      if (!isServerUnavailable(err)) throw err;
-      const data = await supabaseRpc('sbl_admin_get_clients', {
-        p_session_token: String(sessionToken || '').trim()
-      });
-      return data.clients || [];
-    }
-  }
-
-  async function createBookingOnBehalf(payload) {
-    try {
-      return await apiRequest('/api/admin/book-on-behalf', {
-        method: 'POST',
-        headers: { 'x-admin-token': state.adminToken },
-        body: JSON.stringify(payload)
-      });
-    } catch (err) {
-      if (!isServerUnavailable(err)) throw err;
-      return await supabaseRpc('sbl_admin_create_booking_on_behalf', {
-        p_session_token: state.adminToken,
-        p_payload: payload
-      });
-    }
-  }
-
   // =========================================================
   // Auth & Profile Rendering
   // =========================================================
@@ -675,13 +643,48 @@
     updateLiveSummary();
   }
 
+  function syncBookingEwayUi() {
+    const val = Number($('shipment-value')?.value || 0);
+    const ewb = String($('eway-bill-no')?.value || '').trim();
+    const box = $('eway-bill-box');
+    const pill = $('eway-alert-pill');
+    const chk = $('opt-eway-required');
+    const overThreshold = val > 50000;
+    if (chk) {
+      if (overThreshold) {
+        chk.checked = true;
+        chk.disabled = true;
+      } else {
+        chk.disabled = false;
+        if (ewb.length === 12) chk.checked = true;
+      }
+    }
+    const isReq = overThreshold || Boolean(chk?.checked) || ewb !== '';
+    if (box) box.classList.toggle('required', isReq);
+    if (pill) {
+      if (overThreshold) {
+        pill.textContent = 'Mandatory: E-Way Bill Required (> ₹50,000)';
+      } else if (isReq) {
+        pill.textContent = 'E-Way Bill Selected';
+      } else {
+        pill.textContent = 'Optional (≤ ₹50,000)';
+      }
+    }
+  }
+
   function resetBookingForm() {
     const form = $('booking-form');
     if (form) form.reset();
     ['shipper-name', 'shipper-phone', 'shipper-gst', 'shipper-address',
-     'consignee-name', 'consignee-phone', 'consignee-gst', 'consignee-address'].forEach((id) => {
+     'consignee-name', 'consignee-phone', 'consignee-gst', 'consignee-address',
+     'shipment-value', 'eway-bill-no'].forEach((id) => {
       if ($(id)) $(id).value = '';
     });
+    if ($('opt-eway-required')) {
+      $('opt-eway-required').checked = false;
+      $('opt-eway-required').disabled = false;
+    }
+    syncBookingEwayUi();
     state.goodsItems = [
       { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', unitWeight: '', approxWeight: '' }
     ];
@@ -928,7 +931,9 @@
             <div class="docket-kv"><strong>Delivery Branch:</strong> ${escapeHtml(b.deliveryBranch || b.consignee.destinationHub)}</div>
             <div class="docket-kv"><strong>Booking Date:</strong> ${formatDateTime(b.createdAt)}</div>
             <div class="docket-kv"><strong>Est. Delivery:</strong> ${escapeHtml(b.estDelivery || '1-2 Days')}</div>
-            ${b.lrNo ? `<div class="docket-kv"><strong>LR / Vehicle:</strong> ${escapeHtml(b.lrNo)} / ${escapeHtml(b.vehicleNo || '—')}</div>` : ''}
+            ${(b.lrNo || b.vehicleNo) ? `<div class="docket-kv"><strong>LR / Vehicle:</strong> ${escapeHtml(b.lrNo || '—')} / ${escapeHtml(b.vehicleNo || '—')}</div>` : ''}
+            ${b.driverName ? `<div class="docket-kv"><strong>Driver:</strong> ${escapeHtml(b.driverName)}${b.driverPhone ? ` (${escapeHtml(b.driverPhone)})` : ''}</div>` : ''}
+            ${(Number(b.declaredValue || 0) > 0 || b.ewayBillRequired || b.ewayBillNo) ? `<div class="docket-kv"><strong>Declared Val / EWB:</strong> ${Number(b.declaredValue || 0) > 0 ? formatINR(b.declaredValue) : '—'} • ${(b.ewayBillRequired || Number(b.declaredValue || 0) > 50000) ? `EWB Req (${escapeHtml(b.ewayBillNo || 'Pending')})` : escapeHtml(b.ewayBillNo || 'No')}</div>` : ''}
           </div>
         </div>
 
@@ -1058,8 +1063,10 @@
             <div><strong>Docket No.:</strong> ${escapeHtml(b.docketNo)}</div>
             <div><strong>LR No.:</strong> ${escapeHtml(b.lrNo || 'Pending Pickup')}</div>
             <div><strong>Vehicle No.:</strong> ${escapeHtml(b.vehicleNo || 'Pending Pickup')}</div>
+            ${b.driverName ? `<div><strong>Driver:</strong> ${escapeHtml(b.driverName)}${b.driverPhone ? ` (${escapeHtml(b.driverPhone)})` : ''}</div>` : ''}
             <div><strong>From → To:</strong> ${escapeHtml(b.bookingBranch)} → ${escapeHtml(b.deliveryBranch)}</div>
             <div><strong>SAC Code:</strong> 996511 (${escapeHtml(b.mode || 'Surface Express')})</div>
+            ${(Number(b.declaredValue || 0) > 0 || b.ewayBillRequired || b.ewayBillNo) ? `<div><strong>E-Way Bill:</strong> ${(b.ewayBillRequired || Number(b.declaredValue || 0) > 50000) ? `Required (${escapeHtml(b.ewayBillNo || 'Pending')})` : 'Optional'}${Number(b.declaredValue || 0) > 0 ? ` • Val: ${formatINR(b.declaredValue)}` : ''}</div>` : ''}
           </div>
         </div>
 
@@ -1179,17 +1186,19 @@
           <div class="dd-card">
             <h4>Dispatch, Vehicle &amp; Staff Assignment</h4>
             <div class="dd-kv"><strong>Route:</strong> ${escapeHtml(b.bookingBranch || 'Patna-HQ')} → ${escapeHtml(b.deliveryBranch || b.consignee?.destinationHub)}</div>
+            <div class="dd-kv"><strong>Pickup Status:</strong> ${b.pickedUpAt ? `Confirmed on ${formatDateTime(b.pickedUpAt)}` : 'Pending Pickup Confirmation'}</div>
             <div class="dd-kv"><strong>Vehicle No.:</strong> ${escapeHtml(b.vehicleNo || 'Not Assigned')}</div>
-            <div class="dd-kv"><strong>Driver Name:</strong> ${escapeHtml(b.driverName || '—')}</div>
+            <div class="dd-kv"><strong>Driver:</strong> ${escapeHtml(b.driverName || '—')}${b.driverPhone ? ` (${escapeHtml(b.driverPhone)})` : ''}</div>
             <div class="dd-kv"><strong>LR No.:</strong> ${escapeHtml(b.lrNo || 'Pending Pickup')}</div>
             <div class="dd-kv"><strong>Assigned By:</strong> ${escapeHtml(b.assignedBy || '—')}</div>
             <div class="dd-kv"><strong>Est. Delivery:</strong> ${escapeHtml(b.estDelivery || '1-2 Days')} • <strong>Mode:</strong> ${escapeHtml(b.mode || 'Pending')}</div>
             ${b.pickupNotes ? `<div class="dd-kv"><strong>Remarks:</strong> ${escapeHtml(b.pickupNotes)}</div>` : ''}
           </div>
           <div class="dd-card">
-            <h4>Weight &amp; Billing Breakdown</h4>
+            <h4>Weight, E-Way Bill &amp; Billing</h4>
             <div class="dd-kv"><strong>Approx Weight:</strong> ${Number(b.approxWeight || 0).toFixed(2)} kg • <strong>Volumetric Wt:</strong> ${volWt.toFixed(2)} kg</div>
             <div class="dd-kv"><strong>Actual Weight:</strong> ${b.actualWeight ? `${Number(b.actualWeight).toFixed(2)} kg` : 'Pending Pickup'} • <strong>Chargeable:</strong> ${chargeableWt.toFixed(2)} kg</div>
+            <div class="dd-kv"><strong>Shipment Value:</strong> ${Number(b.declaredValue || 0) > 0 ? formatINR(b.declaredValue) : 'Not Declared'} • <strong>E-Way Bill:</strong> ${(b.ewayBillRequired || Number(b.declaredValue || 0) > 50000) ? `<strong style="color:#b45309;">Required (${escapeHtml(b.ewayBillNo || 'Pending')})</strong>` : (b.ewayBillNo ? escapeHtml(b.ewayBillNo) : 'Not Required')}</div>
             <div class="dd-kv"><strong>Freight (@₹${p.ratePerKg}/kg):</strong> ${formatINR(p.freight)}</div>
             <div class="dd-kv"><strong>Loading (${p.loadingPersons ?? (b.includeLoading !== false ? 1 : 0)}p) + Unloading (${p.unloadingPersons ?? (b.includeUnloading !== false ? 1 : 0)}p):</strong> ${formatINR((p.loading || 0) + (p.unloading || 0))}${p.oda > 0 ? ` • <strong>ODA:</strong> ${formatINR(p.oda)}` : ''}</div>
             <div class="dd-kv"><strong>Sub Total:</strong> ${formatINR(p.subTotal)} • <strong>GST (5%${b.rcmApplicable ? ' RCM' : ''}):</strong> ${formatINR(roundMoney((p.sgst || 0) + (p.cgst || 0) + (p.igst || 0)))}</div>
@@ -1427,24 +1436,6 @@
   // =========================================================
   // Full-Page Owner Admin Portal & Analytics
   // =========================================================
-  function populateStaffDistrictOptions() {
-    const src = $('consignee-hub');
-    const dst = $('sb-consignee-hub');
-    if (src && dst) {
-      dst.innerHTML = src.innerHTML;
-      dst.value = 'Patna';
-    }
-  }
-
-  function populateAdminClientsDropdown(clients = []) {
-    const sel = $('sb-client-select');
-    if (!sel) return;
-    sel.innerHTML = [
-      '<option value="">-- New / Walk-in Client --</option>',
-      ...clients.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`)
-    ].join('');
-  }
-
   function populateAdminMonths(bookings = []) {
     const select = $('admin-month-select');
     const prev = select.value || getCurrentMonthKey();
@@ -1691,12 +1682,13 @@
           </td>
           <td>
             <div>Veh: <strong>${escapeHtml(b.vehicleNo || 'Not Assigned')}</strong></div>
-            <small>Driver: ${escapeHtml(b.driverName || '—')} | LR: ${escapeHtml(b.lrNo || '—')}</small><br/>
+            <small>Driver: ${escapeHtml(b.driverName || '—')}${b.driverPhone ? ` (${escapeHtml(b.driverPhone)})` : ''} | LR: ${escapeHtml(b.lrNo || '—')}</small><br/>
             <small style="color:#0b3d91;">Assigned By: <strong>${escapeHtml(b.assignedBy || '—')}</strong></small>
           </td>
           <td>
             <strong>${formatINR(p.grandTotal)}</strong><br/>
             <small>${escapeHtml(b.basis)} • ${escapeHtml(getBookingBillingCycle(b))}</small>
+            ${(b.ewayBillRequired || Number(b.declaredValue || 0) > 50000) ? `<br/><small style="color:#b45309;font-weight:700;">E-Way Bill Req (${escapeHtml(b.ewayBillNo || 'Pending')})</small>` : ''}
           </td>
           <td>
             <span class="status-pill ${getStatusBadgeClass(b.status)}">${escapeHtml(b.status)}</span>
@@ -1709,7 +1701,7 @@
           </td>
           <td>
             <div class="admin-row-actions">
-              <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">Assign / Edit</button>
+              <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">${curStatusIdx === 0 ? 'Confirm Pickup / Edit' : 'Edit Details'}</button>
               <button type="button" class="btn btn-xs btn-secondary js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="docket">Customer Copy</button>
               <button type="button" class="btn btn-xs btn-outline-dark js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="invoice">Tax Invoice</button>
               <button type="button" class="btn btn-xs btn-danger-outline js-admin-delete" data-docket="${escapeHtml(b.docketNo)}">Delete</button>
@@ -1784,22 +1776,83 @@
     const p = b.pricing || computePricing(b);
     const currentIdx = Math.max(0, STATUS_ORDER.indexOf(b.status));
     const allowedStatuses = STATUS_ORDER.slice(currentIdx);
-    const ratesLocked = currentIdx >= 1;
+    const ratesLocked = currentIdx >= 4; // Editable after pickup; locked only after Delivered
+    const isPendingPickup = currentIdx === 0;
+    const districtOptionsHtml = $('consignee-hub') ? $('consignee-hub').innerHTML : `<option value="${escapeHtml(b.consignee.destinationHub)}">${escapeHtml(b.consignee.destinationHub)}</option>`;
+    const initVal = Number(b.declaredValue || 0);
+    const initEwayReq = Boolean(b.ewayBillRequired) || initVal > 50000 || Boolean(b.ewayBillNo);
 
     editor.classList.remove('hidden');
     editor.innerHTML = `
       <div class="pickup-editor-head">
         <div>
-          <strong>Enter Pickup &amp; Dispatch Details — <code>${escapeHtml(b.docketNo)}</code></strong>
+          <strong>Edit Docket, Confirm Pickup &amp; Feed Dispatch Details — <code>${escapeHtml(b.docketNo)}</code></strong>
           <div style="font-size:0.8rem;color:#78350f;">
             Customer: ${escapeHtml(b.consignor.name)} → ${escapeHtml(b.consignee.name)} (${escapeHtml(b.consignee.destinationHub)})
-            ${ratesLocked ? ' • <strong>Rates &amp; weight locked after pickup</strong>' : ''}
+            ${ratesLocked ? ' • <strong>Rates &amp; weight locked after delivery</strong>' : ' • <strong>Owner can feed/edit weight, vehicle, driver &amp; E-Way Bill details</strong>'}
           </div>
         </div>
         <button type="button" id="close-pickup-editor" class="btn btn-xs btn-outline-dark">Cancel</button>
       </div>
 
       <form id="pickup-update-form">
+        <div class="pickup-confirm-strip ${isPendingPickup ? 'pending' : ''}">
+          <div>
+            <strong>${isPendingPickup ? 'Step 1: Confirm Shipment Pickup from Client' : 'Pickup Confirmed'}</strong>
+            <div style="font-size:0.78rem;color:#334155;">
+              ${isPendingPickup
+                ? 'Tick below once goods are picked up from client, then feed Vehicle No., Driver details, Actual Weight, E-Way Bill &amp; other details.'
+                : `Picked up ${b.pickedUpAt ? `on ${formatDateTime(b.pickedUpAt)}` : ''} — you can feed or update Vehicle, Driver, Actual Weight &amp; E-Way Bill details below.`}
+            </div>
+          </div>
+          ${isPendingPickup ? `
+            <label for="pk-confirm-pickup" style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:0.85rem;color:#92400e;cursor:pointer;">
+              <input type="checkbox" id="pk-confirm-pickup" checked />
+              Confirm Pickup Done (Mark "Picked Up")
+            </label>` : `<span class="status-pill status-picked">Picked Up Confirmed</span>`}
+        </div>
+
+        <div class="pickup-section-title">1. Pickup Confirmation, Vehicle &amp; Driver Details</div>
+        <div class="pickup-form-grid">
+          <div class="field">
+            <label for="pk-status">Shipment Status (Forward-Only)</label>
+            <select id="pk-status">
+              ${allowedStatuses.map((st) => `<option value="${st}" ${b.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="pk-vehicle">Vehicle No.</label>
+            <input id="pk-vehicle" type="text" maxlength="15" pattern="^[A-Za-z]{2}[0-9]{2}[A-Za-z]{1,3}[0-9]{4}$" value="${escapeHtml(b.vehicleNo || '')}" placeholder="e.g. BR01GC4280" />
+          </div>
+          <div class="field">
+            <label for="pk-driver">Driver Name</label>
+            <input id="pk-driver" type="text" maxlength="60" value="${escapeHtml(b.driverName || '')}" placeholder="Driver Name" />
+          </div>
+          <div class="field">
+            <label for="pk-driver-phone">Driver Mobile (10 Digits)</label>
+            <input id="pk-driver-phone" type="tel" maxlength="10" pattern="[6-9][0-9]{9}" value="${escapeHtml(b.driverPhone || '')}" placeholder="e.g. 9876543210" />
+          </div>
+          <div class="field">
+            <label for="pk-lr">LR No.</label>
+            <input id="pk-lr" type="text" maxlength="40" value="${escapeHtml(b.lrNo || '')}" placeholder="e.g. SBL/26-27/075" />
+          </div>
+          <div class="field">
+            <label for="pk-mode">Transport Mode</label>
+            <select id="pk-mode">
+              ${['Pending Pickup Assignment', 'Surface Express', 'Full Truck Load (FTL)', 'Part Truck Load (PTL)', 'Door-to-Door Parcel'].map((m) => `<option value="${m}" ${b.mode === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="pk-assigned-by">Assigned By (Owner / Staff)</label>
+            <input id="pk-assigned-by" type="text" maxlength="60" value="${escapeHtml(b.assignedBy || '')}" placeholder="Dispatcher / Owner Name" />
+          </div>
+          <div class="field">
+            <label for="pk-notes">Pickup &amp; Dispatch Remarks</label>
+            <input id="pk-notes" type="text" maxlength="200" value="${escapeHtml(b.pickupNotes || '')}" placeholder="e.g. Verified at pickup" />
+          </div>
+        </div>
+
+        <div class="pickup-section-title">2. Post-Pickup Weight, E-Way Bill (&gt; ₹50,000) &amp; Billing</div>
         <div class="pickup-form-grid">
           <div class="field">
             <label for="pk-actual-wt">Actual Weight (Kg)</label>
@@ -1810,34 +1863,17 @@
             <input id="pk-rate" type="number" step="0.5" min="3" max="30" value="${escapeHtml(p.ratePerKg || COMPANY.ratePerKg)}" ${ratesLocked ? 'disabled' : 'required'} />
           </div>
           <div class="field">
-            <label for="pk-lr">LR No.</label>
-            <input id="pk-lr" type="text" maxlength="40" value="${escapeHtml(b.lrNo || '')}" placeholder="e.g. SBL/26-27/075" />
+            <label for="pk-shipment-val">Declared Shipment Value (₹)</label>
+            <input id="pk-shipment-val" type="number" step="0.01" min="0" max="100000000" value="${escapeHtml(initVal > 0 ? initVal : '')}" placeholder="> ₹50,000 requires E-Way Bill" />
           </div>
           <div class="field">
-            <label for="pk-vehicle">Vehicle No.</label>
-            <input id="pk-vehicle" type="text" maxlength="15" pattern="^[A-Za-z]{2}[0-9]{2}[A-Za-z]{1,3}[0-9]{4}$" value="${escapeHtml(b.vehicleNo || '')}" placeholder="e.g. BR01GC4280" />
-          </div>
-          <div class="field">
-            <label for="pk-mode">Transport Mode</label>
-            <select id="pk-mode">
-              ${['Pending Pickup Assignment', 'Surface Express', 'Full Truck Load (FTL)', 'Part Truck Load (PTL)', 'Door-to-Door Parcel'].map((m) => `<option value="${m}" ${b.mode === m ? 'selected' : ''}>${m}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field">
-            <label for="pk-driver">Driver Name</label>
-            <input id="pk-driver" type="text" maxlength="60" value="${escapeHtml(b.driverName || '')}" placeholder="Driver Name" />
-          </div>
-          <div class="field">
-            <label for="pk-assigned-by">Assigned By (Staff)</label>
-            <input id="pk-assigned-by" type="text" maxlength="60" value="${escapeHtml(b.assignedBy || '')}" placeholder="Dispatcher / Owner Name" />
-          </div>
-          <div class="field">
-            <label for="pk-del-branch">Delivery Branch</label>
-            <input id="pk-del-branch" type="text" maxlength="60" value="${escapeHtml(b.deliveryBranch || b.consignee.destinationHub)}" />
-          </div>
-          <div class="field">
-            <label for="pk-est">Est. Delivery</label>
-            <input id="pk-est" type="text" maxlength="30" value="${escapeHtml(b.estDelivery || '1 Day')}" />
+            <label for="pk-eway-no">E-Way Bill No. (12 Digits) <span id="pk-eway-badge" style="color:${initVal > 50000 ? '#b45309' : '#64748b'};font-weight:700;">${initVal > 50000 ? '• REQUIRED (>₹50k)' : ''}</span></label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="pk-eway-no" type="text" maxlength="12" pattern="[0-9]{12}" value="${escapeHtml(b.ewayBillNo || '')}" placeholder="12-digit EWB No." style="flex:1;" />
+              <label for="pk-eway-req" style="display:flex;align-items:center;gap:4px;font-size:0.78rem;white-space:nowrap;">
+                <input type="checkbox" id="pk-eway-req" ${initEwayReq ? 'checked' : ''} ${initVal > 50000 ? 'disabled' : ''} /> EWB Req
+              </label>
+            </div>
           </div>
           <div class="field">
             <label for="pk-basis">Payment Basis</label>
@@ -1852,28 +1888,68 @@
               <option value="Monthly" ${getBookingBillingCycle(b) === 'Monthly' ? 'selected' : ''}>Monthly Billing Client</option>
             </select>
           </div>
-          <div class="field">
-            <label for="pk-status">Shipment Status (Forward-Only)</label>
-            <select id="pk-status">
-              ${allowedStatuses.map((st) => `<option value="${st}" ${b.status === st ? 'selected' : ''}>${st}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field">
-            <label>Additional Charges (₹500/head)</label>
+          <div class="field" style="grid-column: span 2;">
+            <label>Handling, ODA &amp; GST Options (₹500/head)</label>
             <div style="display:flex;gap:10px;padding-top:6px;font-size:0.8rem;flex-wrap:wrap;align-items:center;">
               <label for="pk-load"><input type="checkbox" id="pk-load" ${b.includeLoading !== false ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> Load</label>
               <input id="pk-load-persons" type="number" min="1" max="50" step="1" value="${escapeHtml(b.loadingPersons ?? (b.includeLoading !== false ? 1 : 1))}" style="width:54px;padding:3px 6px;" ${ratesLocked || b.includeLoading === false ? 'disabled' : ''} title="Loading persons" />
               <label for="pk-unload"><input type="checkbox" id="pk-unload" ${b.includeUnloading !== false ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> Unload</label>
               <input id="pk-unload-persons" type="number" min="1" max="50" step="1" value="${escapeHtml(b.unloadingPersons ?? (b.includeUnloading !== false ? 1 : 1))}" style="width:54px;padding:3px 6px;" ${ratesLocked || b.includeUnloading === false ? 'disabled' : ''} title="Unloading persons" />
               <label for="pk-oda"><input type="checkbox" id="pk-oda" ${b.includeOda ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> ODA ₹800</label>
+              <label for="pk-rcm"><input type="checkbox" id="pk-rcm" ${b.rcmApplicable ? 'checked' : ''} ${ratesLocked ? 'disabled' : ''}/> RCM</label>
             </div>
           </div>
+        </div>
+
+        <div class="pickup-section-title">3. Edit Existing Client / Consignee &amp; Route Details</div>
+        <div class="pickup-form-grid">
           <div class="field">
-            <label for="pk-notes">Pickup Remarks</label>
-            <input id="pk-notes" type="text" maxlength="200" value="${escapeHtml(b.pickupNotes || '')}" placeholder="e.g. Verified at pickup" />
+            <label for="pk-consignor-name">Consignor Name *</label>
+            <input id="pk-consignor-name" type="text" minlength="2" maxlength="60" value="${escapeHtml(b.consignor.name)}" required />
+          </div>
+          <div class="field">
+            <label for="pk-consignor-phone">Consignor Mobile *</label>
+            <input id="pk-consignor-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" value="${escapeHtml(b.consignor.phone)}" required />
+          </div>
+          <div class="field">
+            <label for="pk-consignor-gst">Consignor GSTIN</label>
+            <input id="pk-consignor-gst" type="text" maxlength="15" value="${escapeHtml(b.consignor.gstNo || '')}" />
+          </div>
+          <div class="field">
+            <label for="pk-consignor-addr">Pickup Address *</label>
+            <input id="pk-consignor-addr" type="text" minlength="10" maxlength="200" value="${escapeHtml(b.consignor.address)}" required />
+          </div>
+          <div class="field">
+            <label for="pk-consignee-name">Consignee Name *</label>
+            <input id="pk-consignee-name" type="text" minlength="2" maxlength="60" value="${escapeHtml(b.consignee.name)}" required />
+          </div>
+          <div class="field">
+            <label for="pk-consignee-phone">Consignee Mobile *</label>
+            <input id="pk-consignee-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" value="${escapeHtml(b.consignee.phone)}" required />
+          </div>
+          <div class="field">
+            <label for="pk-consignee-gst">Consignee GSTIN</label>
+            <input id="pk-consignee-gst" type="text" maxlength="15" value="${escapeHtml(b.consignee.gstNo || '')}" />
+          </div>
+          <div class="field">
+            <label for="pk-dest-hub">Delivery District (Bihar) *</label>
+            <select id="pk-dest-hub">${districtOptionsHtml}</select>
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label for="pk-consignee-addr">Delivery Address *</label>
+            <input id="pk-consignee-addr" type="text" minlength="10" maxlength="200" value="${escapeHtml(b.consignee.address)}" required />
+          </div>
+          <div class="field">
+            <label for="pk-del-branch">Delivery Branch</label>
+            <input id="pk-del-branch" type="text" maxlength="60" value="${escapeHtml(b.deliveryBranch || b.consignee.destinationHub)}" />
+          </div>
+          <div class="field">
+            <label for="pk-est">Est. Delivery</label>
+            <input id="pk-est" type="text" maxlength="30" value="${escapeHtml(b.estDelivery || '1 Day')}" />
           </div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;">
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             ${b.status !== 'Delivered' ? `
               <label for="pk-void-reason" class="sr-only">Void Reason</label>
@@ -1881,15 +1957,60 @@
               <button type="button" id="pk-void-btn" class="btn btn-xs btn-outline-dark" style="border-color:#dc2626;color:#991b1b;">Void Booking</button>` : ''}
             <button type="button" id="pk-delete-btn" class="btn btn-xs btn-danger-outline">Delete Docket</button>
           </div>
-          <button type="submit" class="btn btn-sm btn-primary">Save Pickup Details &amp; Recalculate Bill</button>
+          <button type="submit" class="btn btn-sm btn-primary">${isPendingPickup ? 'Confirm Pickup &amp; Save All Details' : 'Save Updated Details &amp; Recalculate Bill'}</button>
         </div>
       </form>
     `;
+
+    const hubSel = $('pk-dest-hub');
+    if (hubSel && b.consignee?.destinationHub) {
+      if (![...hubSel.options].some((o) => o.value === b.consignee.destinationHub)) {
+        const opt = document.createElement('option');
+        opt.value = b.consignee.destinationHub;
+        opt.textContent = b.consignee.destinationHub;
+        hubSel.appendChild(opt);
+      }
+      hubSel.value = b.consignee.destinationHub;
+    }
 
     $('close-pickup-editor').addEventListener('click', () => {
       editor.classList.add('hidden');
       editor.innerHTML = '';
       state.editingDocket = null;
+    });
+
+    $('pk-confirm-pickup')?.addEventListener('change', () => {
+      const st = $('pk-status');
+      if (st && $('pk-confirm-pickup').checked && st.selectedIndex === 0 && st.options.length > 1) {
+        st.value = 'Picked Up';
+      }
+    });
+    if ($('pk-confirm-pickup')?.checked && $('pk-status') && $('pk-status').value === STATUS_ORDER[0] && STATUS_ORDER.includes('Picked Up')) {
+      $('pk-status').value = 'Picked Up';
+    }
+
+    const syncPkEway = () => {
+      const val = Number($('pk-shipment-val')?.value || 0);
+      const reqEl = $('pk-eway-req');
+      const badge = $('pk-eway-badge');
+      const over = val > 50000;
+      if (reqEl) {
+        if (over) {
+          reqEl.checked = true;
+          reqEl.disabled = true;
+        } else {
+          reqEl.disabled = false;
+        }
+      }
+      if (badge) {
+        badge.textContent = over ? '• REQUIRED (>₹50k)' : '';
+        badge.style.color = over ? '#b45309' : '#64748b';
+      }
+    };
+    $('pk-shipment-val')?.addEventListener('input', syncPkEway);
+    $('pk-eway-no')?.addEventListener('input', () => {
+      const clean = $('pk-eway-no').value.trim();
+      if (clean.length === 12 && $('pk-eway-req')) $('pk-eway-req').checked = true;
     });
 
     $('pk-basis')?.addEventListener('change', () => {
@@ -1931,6 +2052,10 @@
       const actualWeight = Number($('pk-actual-wt').value);
       const ratePerKg = Number($('pk-rate').value);
       const vehicleNo = $('pk-vehicle').value.trim().toUpperCase();
+      const driverPhone = $('pk-driver-phone').value.trim();
+      const declaredValue = Math.max(0, Number($('pk-shipment-val').value || 0));
+      const ewayBillNo = $('pk-eway-no').value.replace(/\s+/g, '').trim();
+      const ewayBillRequired = declaredValue > 50000 || Boolean($('pk-eway-req')?.checked) || ewayBillNo !== '';
       const includeLoading = $('pk-load').checked;
       const includeUnloading = $('pk-unload').checked;
       const loadingPersons = includeLoading ? Number($('pk-load-persons')?.value || 1) : 0;
@@ -1956,16 +2081,38 @@
         showToast('Vehicle No. must match Indian plate format (e.g. BR01GC4280).', true);
         return;
       }
+      if (driverPhone && !VALIDATORS.isValidPhone(driverPhone)) {
+        showToast('Driver mobile must be a valid 10-digit Indian number.', true);
+        return;
+      }
+      if (ewayBillNo && !/^[0-9]{12}$/.test(ewayBillNo)) {
+        showToast('E-Way Bill No. must be a 12-digit number.', true);
+        return;
+      }
 
       try {
         const res = await updateBookingPickup(docketNo, {
+          confirmPickup: Boolean($('pk-confirm-pickup')?.checked),
           actualWeight,
           ratePerKg,
+          declaredValue,
+          ewayBillRequired,
+          ewayBillNo,
           lrNo: $('pk-lr').value.trim(),
           vehicleNo,
           mode: $('pk-mode').value,
           driverName: $('pk-driver').value.trim(),
+          driverPhone,
           assignedBy: $('pk-assigned-by').value.trim(),
+          consignorName: VALIDATORS.stripTags($('pk-consignor-name').value),
+          consignorPhone: $('pk-consignor-phone').value.trim(),
+          consignorGst: $('pk-consignor-gst').value.trim().toUpperCase(),
+          consignorAddress: VALIDATORS.stripTags($('pk-consignor-addr').value),
+          consigneeName: VALIDATORS.stripTags($('pk-consignee-name').value),
+          consigneePhone: $('pk-consignee-phone').value.trim(),
+          consigneeGst: $('pk-consignee-gst').value.trim().toUpperCase(),
+          destinationHub: $('pk-dest-hub').value,
+          consigneeAddress: VALIDATORS.stripTags($('pk-consignee-addr').value),
           deliveryBranch: $('pk-del-branch').value.trim(),
           estDelivery: $('pk-est').value.trim(),
           basis: $('pk-basis').value,
@@ -1976,9 +2123,10 @@
           loadingPersons,
           unloadingPersons,
           includeOda: $('pk-oda').checked,
+          rcmApplicable: Boolean($('pk-rcm')?.checked),
           pickupNotes: $('pk-notes').value.trim()
         });
-        showToast(`Updated details for ${res.booking.docketNo}`);
+        showToast(`Updated docket ${res.booking.docketNo} (${res.booking.status})`);
         editor.classList.add('hidden');
         editor.innerHTML = '';
         await loadAdminBookings();
@@ -1992,13 +2140,8 @@
   async function loadAdminBookings() {
     if (!state.adminToken) return;
     try {
-      const [all, clients] = await Promise.all([
-        fetchAdminBookings(state.adminToken, 'ALL'),
-        fetchAdminClients(state.adminToken).catch(() => [])
-      ]);
+      const all = await fetchAdminBookings(state.adminToken, 'ALL');
       state.adminBookings = all;
-      state.adminClients = clients || [];
-      populateAdminClientsDropdown(state.adminClients);
       populateAdminMonths(all);
       renderAdminDashboard();
     } catch (err) {
@@ -2136,15 +2279,12 @@
   function wipeAdminState() {
     state.adminToken = null;
     state.adminBookings = [];
-    state.adminClients = [];
     state.editingDocket = null;
     sessionStorage.removeItem(STORAGE_KEYS.ADMIN_TOKEN);
     sessionStorage.removeItem('sbl_admin_pin_v1');
     $('admin-workspace-view')?.classList.add('hidden');
     $('admin-pin-view')?.classList.remove('hidden');
     $('admin-lock-btn')?.classList.add('hidden');
-    $('admin-staff-book-top-btn')?.classList.add('hidden');
-    $('admin-staff-book-panel')?.classList.add('hidden');
     $('admin-change-pin-form')?.classList.add('hidden');
     if ($('admin-pin-input')) $('admin-pin-input').value = '';
     if ($('admin-date-filter')) $('admin-date-filter').value = '';
@@ -2348,6 +2488,13 @@
         return showToast('Enter a valid number of persons for unloading (1–50).', true);
       }
 
+      const declaredValue = Math.max(0, Number($('shipment-value')?.value || 0));
+      const ewayBillNo = String($('eway-bill-no')?.value || '').replace(/\s+/g, '').trim();
+      if (ewayBillNo && !/^[0-9]{12}$/.test(ewayBillNo)) {
+        return showToast('E-Way Bill No. must be a 12-digit number.', true);
+      }
+      const ewayBillRequired = declaredValue > 50000 || Boolean($('opt-eway-required')?.checked) || ewayBillNo !== '';
+
       try {
         const res = await createBooking({
           consignor,
@@ -2355,6 +2502,9 @@
           bookingBranch: $('booking-branch').value,
           basis: $('payment-basis').value,
           paymentTerms: VALIDATORS.stripTags($('payment-terms').value),
+          declaredValue,
+          ewayBillRequired,
+          ewayBillNo,
           includeLoading,
           includeUnloading,
           loadingPersons,
@@ -2454,7 +2604,6 @@
         $('admin-pin-view').classList.add('hidden');
         $('admin-workspace-view').classList.remove('hidden');
         $('admin-lock-btn').classList.remove('hidden');
-        $('admin-staff-book-top-btn')?.classList.remove('hidden');
         await loadAdminBookings();
         showToast('Owner Admin Panel unlocked.');
       } catch (err) {
@@ -2517,164 +2666,10 @@
     $('admin-search-input').addEventListener('input', renderAdminDashboard);
     $('admin-export-csv').addEventListener('click', exportMonthlyCsv);
 
-    const toggleStaffBookPanel = (forceOpen) => {
-      const panel = $('admin-staff-book-panel');
-      if (!panel) return;
-      const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
-      panel.classList.toggle('hidden', !shouldOpen);
-      if (shouldOpen) {
-        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-    };
-    $('admin-staff-book-toggle')?.addEventListener('click', () => toggleStaffBookPanel());
-    $('admin-staff-book-top-btn')?.addEventListener('click', () => toggleStaffBookPanel(true));
-    $('sb-close-btn')?.addEventListener('click', () => toggleStaffBookPanel(false));
-
-    $('sb-client-select')?.addEventListener('change', () => {
-      const cid = $('sb-client-select').value;
-      const client = state.adminClients.find((c) => c.id === cid);
-      if (!client) return;
-      $('sb-shipper-name').value = client.name || '';
-      $('sb-shipper-phone').value = client.phone || '';
-      $('sb-shipper-gst').value = client.gstNo || '';
-      $('sb-shipper-addr').value = client.address || '';
-    });
-
-    $('sb-basis')?.addEventListener('change', () => {
-      if ($('sb-cycle')) {
-        $('sb-cycle').value = $('sb-basis').value === 'To Be Billed' ? 'Monthly' : 'Per-Day / One-Time';
-      }
-    });
-
-    const updateStaffCalcPreview = () => {
-      const box = $('sb-calc-preview');
-      if (!box) return;
-      const qty = Math.max(0, Math.round(Number($('sb-qty')?.value || 0)));
-      const l = Math.max(0, Number($('sb-len')?.value || 0));
-      const b = Math.max(0, Number($('sb-brd')?.value || 0));
-      const h = Math.max(0, Number($('sb-hgt')?.value || 0));
-      const uw = Math.max(0, Number($('sb-weight')?.value || 0));
-      const totalWt = roundMoney(qty * uw);
-      const totalVolWt = roundMoney((qty * l * b * h) / 5000);
-      const totalCbm = qty > 0 && l > 0 && b > 0 && h > 0 ? (qty * l * b * h) / 1000000 : 0;
-      const billable = roundMoney(Math.max(totalWt, totalVolWt));
-      box.innerHTML = `
-        <span>Total Boxes: <strong>${qty}</strong></span>
-        <span>•</span>
-        <span>Total Approx Wt (${qty} × ${uw.toFixed(2)} kg): <strong>${totalWt.toFixed(2)} Kg</strong></span>
-        <span>•</span>
-        <span>Vol. Measurement: <strong>${totalVolWt.toFixed(2)} Kg</strong> (${totalCbm.toFixed(3)} m³)</span>
-        <span>•</span>
-        <span>Chargeable: <strong>${billable.toFixed(2)} Kg</strong></span>
-      `;
-    };
-    ['sb-qty', 'sb-len', 'sb-brd', 'sb-hgt', 'sb-weight'].forEach((id) => {
-      $(id)?.addEventListener('input', updateStaffCalcPreview);
-    });
-    updateStaffCalcPreview();
-
-    $('staff-book-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!state.adminToken) {
-        return showToast('Unlock Admin Panel first.', true);
-      }
-      const staffName = VALIDATORS.stripTags($('sb-staff-name').value) || 'Owner / Staff Desk';
-      const shipperName = VALIDATORS.stripTags($('sb-shipper-name').value);
-      const shipperPhone = $('sb-shipper-phone').value.trim();
-      const shipperGst = $('sb-shipper-gst').value.trim().toUpperCase();
-      const shipperAddr = VALIDATORS.stripTags($('sb-shipper-addr').value);
-      const consigneeName = VALIDATORS.stripTags($('sb-consignee-name').value);
-      const consigneePhone = $('sb-consignee-phone').value.trim();
-      const consigneeGst = $('sb-consignee-gst').value.trim().toUpperCase();
-      const consigneeAddr = VALIDATORS.stripTags($('sb-consignee-addr').value);
-      const destinationHub = $('sb-consignee-hub').value || 'Patna';
-      const article = VALIDATORS.stripTags($('sb-article').value);
-      const qty = Number($('sb-qty').value || 1);
-      const length = Number($('sb-len').value || 0);
-      const breadth = Number($('sb-brd').value || 0);
-      const height = Number($('sb-hgt').value || 0);
-      const unitWeight = Number($('sb-weight').value || 0);
-      const approxWeight = roundMoney(qty * unitWeight);
-      const ratePerKg = Number($('sb-rate').value || 7);
-      const loadingPersons = Math.max(0, Math.round(Number($('sb-load-persons').value || 0)));
-      const unloadingPersons = Math.max(0, Math.round(Number($('sb-unload-persons').value || 0)));
-      const vehicleNo = $('sb-vehicle').value.trim().toUpperCase();
-      const driverName = VALIDATORS.stripTags($('sb-driver').value);
-      const assignedBy = VALIDATORS.stripTags($('sb-assigned-by').value);
-
-      if (!VALIDATORS.isValidName(shipperName) || !VALIDATORS.isValidName(consigneeName)) {
-        return showToast('Client and Consignee names must be 2–60 valid characters.', true);
-      }
-      if (!VALIDATORS.isValidPhone(shipperPhone) || !VALIDATORS.isValidPhone(consigneePhone)) {
-        return showToast('Client and Consignee mobiles must be 10-digit Indian numbers.', true);
-      }
-      if (!VALIDATORS.isValidGstin(shipperGst) || !VALIDATORS.isValidGstin(consigneeGst)) {
-        return showToast('Invalid 15-character GSTIN format.', true);
-      }
-      if (vehicleNo && !VALIDATORS.isValidVehicle(vehicleNo)) {
-        return showToast('Vehicle No. must match Indian plate format (e.g. BR01GC4280).', true);
-      }
-
-      try {
-        const res = await createBookingOnBehalf({
-          userId: $('sb-client-select').value || '',
-          staffName,
-          consignor: {
-            name: shipperName,
-            phone: shipperPhone,
-            gstNo: shipperGst,
-            address: shipperAddr
-          },
-          consignee: {
-            name: consigneeName,
-            phone: consigneePhone,
-            gstNo: consigneeGst,
-            address: consigneeAddr,
-            destinationHub
-          },
-          items: [
-            {
-              article,
-              qty,
-              unit: 'Boxes',
-              length,
-              breadth,
-              height,
-              unitWeight,
-              approxWeight
-            }
-          ],
-          includeLoading: loadingPersons > 0,
-          includeUnloading: unloadingPersons > 0,
-          loadingPersons,
-          unloadingPersons,
-          includeOda: Boolean($('sb-oda').checked),
-          rcmApplicable: Boolean($('sb-rcm').checked),
-          ratePerKg,
-          basis: $('sb-basis').value,
-          billingCycle: $('sb-cycle').value,
-          vehicleNo,
-          driverName,
-          assignedBy,
-          status: $('sb-status').value
-        });
-
-        $('staff-book-form').reset();
-        $('sb-staff-name').value = staffName;
-        $('sb-qty').value = '1';
-        $('sb-rate').value = '7';
-        $('sb-load-persons').value = '1';
-        $('sb-unload-persons').value = '1';
-        $('sb-consignee-hub').value = 'Patna';
-        updateStaffCalcPreview();
-        toggleStaffBookPanel(false);
-        await loadAdminBookings();
-        openDocumentModal(res.booking, 'docket');
-        showToast(`Docket ${res.booking.docketNo} booked on behalf of ${shipperName}.`);
-      } catch (err) {
-        showToast(err.message, true);
-      }
-    });
+    $('shipment-value')?.addEventListener('input', syncBookingEwayUi);
+    $('eway-bill-no')?.addEventListener('input', syncBookingEwayUi);
+    $('opt-eway-required')?.addEventListener('change', syncBookingEwayUi);
+    syncBookingEwayUi();
   }
 
   function boot() {
@@ -2682,7 +2677,6 @@
     sessionStorage.removeItem('sbl_admin_pin_v1');
     initEvents();
     renderGoodsItems();
-    populateStaffDistrictOptions();
     populateAdminMonths();
 
     // Restore user session
@@ -2705,7 +2699,6 @@
       $('admin-pin-view').classList.add('hidden');
       $('admin-workspace-view').classList.remove('hidden');
       $('admin-lock-btn').classList.remove('hidden');
-      $('admin-staff-book-top-btn')?.classList.remove('hidden');
       loadAdminBookings();
     }
   }

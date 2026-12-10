@@ -622,9 +622,10 @@
       'Approx Wt (kg)', 'Volumetric Wt (kg)', 'Actual Wt (kg)', 'Chargeable Wt (kg)',
       'Rate (₹/kg)', 'Freight (₹)', 'Loading + Unloading (₹)', 'ODA (₹)',
       'Sub Total (₹)', 'GST 5% (₹)', 'Grand Total (₹)',
-      'Payment Basis', 'RCM', 'LR No', 'Vehicle No', 'Driver Name', 'Assigned By', 'Status'
+      'Shipment Value (₹)', 'E-Way Bill',
+      'Payment Basis', 'RCM', 'LR No', 'Vehicle No', 'Driver Name', 'Driver Mobile', 'Assigned By', 'Status'
     ];
-    const lastCol2 = colLetter(s2Headers.length); // AD
+    const lastCol2 = colLetter(s2Headers.length); // AG
 
     const s2Rows = [
       {
@@ -676,6 +677,10 @@
         })
         .join('; ');
 
+      const ewayText = (b.ewayBillRequired || Number(b.declaredValue || 0) > 50000)
+        ? `Required (${b.ewayBillNo || 'Pending'})`
+        : (b.ewayBillNo ? b.ewayBillNo : 'Not Required');
+
       const rowVals = [
         { value: idx + 1, type: 'n', style: nI },
         { value: b.docketNo, style: tC },
@@ -700,11 +705,14 @@
         { value: Number(p.subTotal || 0), type: 'n', style: nC },
         { value: gst, type: 'n', style: nC },
         { value: Number(p.grandTotal || 0), type: 'n', style: 13 },
+        { value: Number(b.declaredValue || 0), type: 'n', style: nC },
+        { value: ewayText, style: (b.ewayBillRequired || Number(b.declaredValue || 0) > 50000) ? 20 : tC },
         { value: b.basis || 'To Pay', style: tC },
         { value: b.rcmApplicable ? 'Yes' : 'No', style: tC },
         { value: b.lrNo || 'Pending', style: tC },
         { value: b.vehicleNo || 'Pending', style: tC },
         { value: b.driverName || 'Pending', style: tL },
+        { value: b.driverPhone || '—', style: tC },
         { value: b.assignedBy || 'Unassigned', style: tL },
         { value: b.status || '', style: statusStyle(b.status) }
       ];
@@ -731,7 +739,7 @@
         if (ci === 12 || ci === 13 || ci === 15) {
           return { formula: `SUM(${col}${dataStart2}:${col}${dataEnd2})`, style: 16 };
         }
-        if (ci >= 17 && ci <= 22) {
+        if (ci >= 17 && ci <= 23) {
           return { formula: `SUM(${col}${dataStart2}:${col}${dataEnd2})`, style: 15 };
         }
         return { value: '', style: 14 };
@@ -742,7 +750,7 @@
     colLens2[2] = Math.max(colLens2[2], 20);
     colLens2[3] = Math.max(colLens2[3], 18);
     colLens2[11] = Math.max(colLens2[11], 42);
-    colLens2[29] = Math.max(colLens2[29], 34);
+    colLens2[32] = Math.max(colLens2[32], 34);
 
     const s2Xml = buildWorksheetXml({
       rows: s2Rows,

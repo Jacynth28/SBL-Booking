@@ -420,6 +420,30 @@
                 </label>
               </div>
 
+              <div id="eway-bill-box" class="eway-box" style="margin-top: 16px;">
+                <div class="eway-box-head">
+                  <div>
+                    <strong>Shipment Value &amp; E-Way Bill Check</strong>
+                    <span>If declared shipment value exceeds <strong>₹50,000</strong>, an E-Way Bill is mandatory under GST rules.</span>
+                  </div>
+                  <span id="eway-alert-pill" class="eway-pill">Optional (≤ ₹50,000)</span>
+                </div>
+                <div class="form-grid-2" style="margin-top: 10px;">
+                  <div class="field">
+                    <label for="shipment-value">Declared Shipment / Goods Value (₹)</label>
+                    <input id="shipment-value" type="number" min="0" max="100000000" step="0.01" placeholder="e.g. 65000 (triggers E-Way Bill > ₹50,000)" />
+                  </div>
+                  <div class="field">
+                    <label for="eway-bill-no">E-Way Bill No. (12 Digits, Optional now / at Pickup)</label>
+                    <input id="eway-bill-no" type="text" maxlength="12" inputmode="numeric" pattern="[0-9]{12}" placeholder="12-digit EWB No. (if generated)" />
+                  </div>
+                </div>
+                <label for="opt-eway-required" class="eway-check-row">
+                  <input type="checkbox" id="opt-eway-required" />
+                  <span><strong>E-Way Bill Required</strong> (Automatically checked if Shipment Value &gt; ₹50,000)</span>
+                </label>
+              </div>
+
               <div class="form-grid-2" style="margin-top: 16px;">
                 <div class="field">
                   <label for="payment-basis">Freight Payment Basis</label>
@@ -628,7 +652,6 @@
           <h3>Full-Page Dispatch, Billing, Vehicle Assignment &amp; Customer Dashboard</h3>
         </div>
         <div class="admin-head-actions">
-          <button type="button" id="admin-staff-book-top-btn" class="btn btn-xs btn-accent hidden">+ Staff Book for Client</button>
           <button type="button" id="admin-lock-btn" class="btn btn-xs btn-outline-light hidden">Lock</button>
           <button type="button" id="admin-close-btn" class="btn btn-xs btn-outline-light" aria-label="Back to Main Website">← Back to Main Site</button>
         </div>
@@ -639,7 +662,7 @@
         <div class="pin-card">
           <div class="pin-icon">🔐</div>
           <h4>Owner &amp; Staff Authentication</h4>
-          <p>Enter your Owner Admin PIN to open the full-page operations dashboard, assign vehicles/staff, update shipment statuses, book on behalf of clients, and view daily/monthly reports.</p>
+          <p>Enter your Owner Admin PIN to open the full-page operations dashboard, edit existing dockets, confirm pickups, assign vehicles &amp; drivers, track E-Way Bills, and view daily/monthly reports.</p>
           <form id="admin-pin-form" class="pin-form">
             <label for="admin-pin-input" class="sr-only">Owner Admin PIN</label>
             <input id="admin-pin-input" type="password" autocomplete="current-password" placeholder="Enter Owner Admin PIN" required />
@@ -687,7 +710,6 @@
             <input id="admin-search-input" type="text" maxlength="60" placeholder="Docket, client, phone, district, vehicle, assignee..." />
           </div>
           <div class="control-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="admin-staff-book-toggle" class="btn btn-sm btn-primary">+ Book for Client</button>
             <button type="button" id="admin-change-pin-toggle" class="btn btn-sm btn-outline-dark">Change PIN</button>
             <button type="button" id="admin-export-csv" class="btn btn-sm btn-secondary">Export Excel (.xlsx)</button>
           </div>
@@ -707,144 +729,6 @@
             <button type="button" id="admin-change-pin-cancel" class="btn btn-sm btn-outline-dark">Cancel</button>
           </div>
         </form>
-
-        <!-- Staff Book on Behalf of Client Panel -->
-        <div id="admin-staff-book-panel" class="staff-book-panel hidden">
-          <div class="pickup-editor-head">
-            <div>
-              <strong>Staff Booking Desk — Create Docket on Behalf of Client</strong>
-              <div style="font-size:0.8rem;color:#475569;">Staff can book on behalf of an existing or new client, choose Monthly vs Per-Day payment, and optionally assign Vehicle / Driver immediately.</div>
-            </div>
-            <button type="button" id="sb-close-btn" class="btn btn-xs btn-outline-dark">Close</button>
-          </div>
-          <form id="staff-book-form">
-            <div class="pickup-form-grid">
-              <div class="field">
-                <label for="sb-staff-name">Staff / Booked By *</label>
-                <input id="sb-staff-name" type="text" maxlength="50" value="Owner / Staff Desk" required />
-              </div>
-              <div class="field">
-                <label for="sb-client-select">Select Existing Client (or New)</label>
-                <select id="sb-client-select">
-                  <option value="">-- New / Walk-in Client --</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="sb-shipper-name">Client / Shipper Name *</label>
-                <input id="sb-shipper-name" type="text" minlength="2" maxlength="60" placeholder="Client / Business Name" required />
-              </div>
-              <div class="field">
-                <label for="sb-shipper-phone">Client Mobile (10 digits) *</label>
-                <input id="sb-shipper-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="9876543210" required />
-              </div>
-              <div class="field">
-                <label for="sb-shipper-gst">Client GSTIN (Optional)</label>
-                <input id="sb-shipper-gst" type="text" maxlength="15" placeholder="10XXXXX..." />
-              </div>
-              <div class="field">
-                <label for="sb-shipper-addr">Pickup Address *</label>
-                <input id="sb-shipper-addr" type="text" minlength="10" maxlength="200" placeholder="Full pickup address" required />
-              </div>
-              <div class="field">
-                <label for="sb-consignee-name">Consignee Name *</label>
-                <input id="sb-consignee-name" type="text" minlength="2" maxlength="60" placeholder="Receiver Name" required />
-              </div>
-              <div class="field">
-                <label for="sb-consignee-phone">Consignee Mobile *</label>
-                <input id="sb-consignee-phone" type="tel" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="9812345678" required />
-              </div>
-              <div class="field">
-                <label for="sb-consignee-hub">Delivery District (Bihar) *</label>
-                <select id="sb-consignee-hub" required></select>
-              </div>
-              <div class="field">
-                <label for="sb-consignee-gst">Receiver GSTIN (Optional)</label>
-                <input id="sb-consignee-gst" type="text" maxlength="15" placeholder="Optional" />
-              </div>
-              <div class="field">
-                <label for="sb-consignee-addr">Delivery Address *</label>
-                <input id="sb-consignee-addr" type="text" minlength="10" maxlength="200" placeholder="Full delivery address" required />
-              </div>
-              <div class="field">
-                <label for="sb-article">Goods Article *</label>
-                <input id="sb-article" type="text" minlength="2" maxlength="80" placeholder="e.g. Medical Goods" required />
-              </div>
-              <div class="field">
-                <label for="sb-qty">Qty *</label>
-                <input id="sb-qty" type="number" min="1" max="10000" value="1" required />
-              </div>
-              <div class="field">
-                <label for="sb-dims">1 Box L × B × H (cm) *</label>
-                <div style="display:flex;gap:4px;">
-                  <input id="sb-len" type="number" min="1" max="500" step="0.1" placeholder="L" aria-label="Length cm" required />
-                  <input id="sb-brd" type="number" min="1" max="500" step="0.1" placeholder="B" aria-label="Breadth cm" required />
-                  <input id="sb-hgt" type="number" min="1" max="500" step="0.1" placeholder="H" aria-label="Height cm" required />
-                </div>
-              </div>
-              <div class="field">
-                <label for="sb-weight">Wt per Box / Unit (Kg) *</label>
-                <input id="sb-weight" type="number" min="0.1" max="50000" step="0.1" placeholder="Wt of 1 box (e.g. 12)" required />
-              </div>
-              <div class="field">
-                <label for="sb-rate">Rate (₹/kg)</label>
-                <input id="sb-rate" type="number" min="3" max="30" step="0.5" value="7" required />
-              </div>
-              <div class="field">
-                <label for="sb-load-persons">Load Persons (₹500/head)</label>
-                <input id="sb-load-persons" type="number" min="0" max="50" step="1" value="1" />
-              </div>
-              <div class="field">
-                <label for="sb-unload-persons">Unload Persons (₹500/head)</label>
-                <input id="sb-unload-persons" type="number" min="0" max="50" step="1" value="1" />
-              </div>
-              <div class="field">
-                <label for="sb-basis">Payment Basis</label>
-                <select id="sb-basis">
-                  <option value="To Pay">To Pay</option>
-                  <option value="Paid">Paid</option>
-                  <option value="To Be Billed">To Be Billed (Monthly)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="sb-cycle">Client Billing Type</label>
-                <select id="sb-cycle">
-                  <option value="Per-Day / One-Time">Per-Day / One-Time</option>
-                  <option value="Monthly">Monthly Billing Client</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="sb-vehicle">Assign Vehicle (Optional)</label>
-                <input id="sb-vehicle" type="text" maxlength="15" placeholder="e.g. BR01GC4280" />
-              </div>
-              <div class="field">
-                <label for="sb-driver">Driver Name (Optional)</label>
-                <input id="sb-driver" type="text" maxlength="60" placeholder="Driver Name" />
-              </div>
-              <div class="field">
-                <label for="sb-assigned-by">Assigned By (Staff)</label>
-                <input id="sb-assigned-by" type="text" maxlength="60" placeholder="Dispatcher Name" />
-              </div>
-              <div class="field">
-                <label for="sb-status">Initial Status</label>
-                <select id="sb-status">
-                  <option value="BOOKED &amp; READY FOR DISPATCH AT PATNA">BOOKED &amp; READY FOR DISPATCH AT PATNA</option>
-                  <option value="Picked Up">Picked Up</option>
-                  <option value="In Transit">In Transit</option>
-                </select>
-              </div>
-            </div>
-            <div id="sb-calc-preview" class="item-calc-bar" style="margin-top:10px;">
-              Enter Qty, 1 Box L×B×H &amp; Wt/Box to auto-calculate total boxes weight &amp; volumetric measurement.
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;">
-              <div style="display:flex;gap:14px;font-size:0.84rem;">
-                <label for="sb-oda"><input type="checkbox" id="sb-oda" /> ODA (+₹800)</label>
-                <label for="sb-rcm"><input type="checkbox" id="sb-rcm" /> GST Reverse Charge (RCM)</label>
-              </div>
-              <button type="submit" class="btn btn-sm btn-accent">Confirm Client Booking &amp; Generate Docket</button>
-            </div>
-          </form>
-        </div>
 
         <!-- Executive KPI Grid -->
         <div class="admin-kpi-grid" id="admin-kpi-grid"></div>
