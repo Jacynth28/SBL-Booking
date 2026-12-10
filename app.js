@@ -46,7 +46,7 @@
     adminClients: [],
     customerBookings: [],
     goodsItems: [
-      { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', approxWeight: '' }
+      { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', unitWeight: '', approxWeight: '' }
     ],
     activeDocBooking: null,
     activeDocMode: 'docket',
@@ -683,7 +683,7 @@
       if ($(id)) $(id).value = '';
     });
     state.goodsItems = [
-      { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', approxWeight: '' }
+      { article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', unitWeight: '', approxWeight: '' }
     ];
     if ($('opt-loading-persons')) {
       $('opt-loading-persons').value = '1';
@@ -699,6 +699,36 @@
   // =========================================================
   // Goods Items & Live Summary Calculation
   // =========================================================
+  function computeItemMetrics(item) {
+    const qty = Math.max(0, Math.round(Number(item.qty || 0)));
+    const l = Math.max(0, Number(item.length || 0));
+    const b = Math.max(0, Number(item.breadth || 0));
+    const h = Math.max(0, Number(item.height || 0));
+    const unitWeight = Math.max(0, Number(item.unitWeight || 0));
+    const perUnitVolWt = roundMoney((l * b * h) / 5000);
+    const totalVolWt = roundMoney((qty * l * b * h) / 5000);
+    const totalVolCbm = qty > 0 && l > 0 && b > 0 && h > 0 ? (qty * l * b * h) / 1000000 : 0;
+    const totalApproxWt = unitWeight > 0
+      ? roundMoney(qty * unitWeight)
+      : roundMoney(Math.max(0, Number(item.approxWeight || 0)));
+    const billableWt = roundMoney(Math.max(totalApproxWt, totalVolWt));
+    return { qty, l, b, h, unitWeight, perUnitVolWt, totalVolWt, totalVolCbm, totalApproxWt, billableWt };
+  }
+
+  function formatItemCalcHtml(item) {
+    const m = computeItemMetrics(item);
+    const unitLabel = escapeHtml(item.unit || 'Boxes');
+    return `
+      <span>Total Units: <strong>${m.qty} ${unitLabel}</strong></span>
+      <span>•</span>
+      <span>Total Approx Wt (${m.qty} × ${m.unitWeight.toFixed(2)} kg): <strong>${m.totalApproxWt.toFixed(2)} Kg</strong></span>
+      <span>•</span>
+      <span>Vol. Measurement (${m.qty} × ${m.perUnitVolWt.toFixed(2)} kg): <strong>${m.totalVolWt.toFixed(2)} Kg</strong> (${m.totalVolCbm.toFixed(3)} m³)</span>
+      <span>•</span>
+      <span>Billable: <strong style="color:var(--navy-800);">${m.billableWt.toFixed(2)} Kg</strong></span>
+    `;
+  }
+
   function renderGoodsItems() {
     const container = $('goods-items-container');
     container.innerHTML = state.goodsItems
@@ -725,22 +755,23 @@
             </select>
           </div>
           <div class="field">
-            <label for="item-${idx}-length">L (cm) *</label>
-            <input id="item-${idx}-length" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="length" value="${escapeHtml(item.length)}" placeholder="1 - 500" required />
+            <label for="item-${idx}-length">L / Box (cm) *</label>
+            <input id="item-${idx}-length" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="length" value="${escapeHtml(item.length)}" placeholder="1 box L" required />
           </div>
           <div class="field">
-            <label for="item-${idx}-breadth">B (cm) *</label>
-            <input id="item-${idx}-breadth" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="breadth" value="${escapeHtml(item.breadth)}" placeholder="1 - 500" required />
+            <label for="item-${idx}-breadth">B / Box (cm) *</label>
+            <input id="item-${idx}-breadth" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="breadth" value="${escapeHtml(item.breadth)}" placeholder="1 box B" required />
           </div>
           <div class="field">
-            <label for="item-${idx}-height">H (cm) *</label>
-            <input id="item-${idx}-height" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="height" value="${escapeHtml(item.height)}" placeholder="1 - 500" required />
+            <label for="item-${idx}-height">H / Box (cm) *</label>
+            <input id="item-${idx}-height" type="number" min="1" max="500" step="0.1" class="js-item-field" data-index="${idx}" data-key="height" value="${escapeHtml(item.height)}" placeholder="1 box H" required />
           </div>
           <div class="field">
-            <label for="item-${idx}-approxWeight">Approx Wt (Kg) *</label>
-            <input id="item-${idx}-approxWeight" type="number" min="0.1" max="50000" step="0.1" class="js-item-field" data-index="${idx}" data-key="approxWeight" value="${escapeHtml(item.approxWeight)}" placeholder="0.1 - 50000" required />
+            <label for="item-${idx}-unitWeight">Wt / Box (Kg) *</label>
+            <input id="item-${idx}-unitWeight" type="number" min="0.1" max="50000" step="0.1" class="js-item-field" data-index="${idx}" data-key="unitWeight" value="${escapeHtml(item.unitWeight ?? item.approxWeight ?? '')}" placeholder="1 box wt" required />
           </div>
         </div>
+        <div id="item-${idx}-calc" class="item-calc-bar">${formatItemCalcHtml(item)}</div>
       </div>
     `
       )
@@ -751,6 +782,12 @@
         const i = Number(e.target.dataset.index);
         const k = e.target.dataset.key;
         state.goodsItems[i][k] = e.target.value;
+        const item = state.goodsItems[i];
+        const qty = Math.max(0, Math.round(Number(item.qty || 0)));
+        const uw = Number(item.unitWeight || 0);
+        item.approxWeight = uw > 0 ? roundMoney(qty * uw) : '';
+        const calcEl = $(`item-${i}-calc`);
+        if (calcEl) calcEl.innerHTML = formatItemCalcHtml(item);
         updateLiveSummary();
       });
     });
@@ -769,7 +806,7 @@
 
   function updateLiveSummary() {
     const totalWeight = roundMoney(
-      state.goodsItems.reduce((sum, item) => sum + Math.max(0, Number(item.approxWeight || 0)), 0)
+      state.goodsItems.reduce((sum, item) => sum + computeItemMetrics(item).totalApproxWt, 0)
     );
     const volumetricWeight = computeVolumetricWeight(state.goodsItems);
     const includeLoading = $('opt-loading').checked;
@@ -840,7 +877,7 @@
         <td>${Number(it.length || 0).toFixed(2)}</td>
         <td>${Number(it.breadth || 0).toFixed(2)}</td>
         <td>${Number(it.height || 0).toFixed(2)}</td>
-        <td>${escapeHtml(it.article)} (${escapeHtml(it.qty)} ${escapeHtml(it.unit || 'Box')})</td>
+        <td>${escapeHtml(it.article)} (${escapeHtml(it.qty)} ${escapeHtml(it.unit || 'Box')}${it.unitWeight ? ` × ${Number(it.unitWeight)} kg = ${Number(it.approxWeight || 0).toFixed(2)} kg` : ''})</td>
       </tr>
     `
       )
@@ -2017,7 +2054,7 @@
         showToast('Maximum 25 articles per docket.', true);
         return;
       }
-      state.goodsItems.push({ article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', approxWeight: '' });
+      state.goodsItems.push({ article: '', qty: 1, unit: 'Boxes', length: '', breadth: '', height: '', unitWeight: '', approxWeight: '' });
       renderGoodsItems();
     });
 
@@ -2069,15 +2106,20 @@
         return showToast('Pickup and delivery addresses must be 10–200 characters.', true);
       }
 
-      const items = state.goodsItems.map((it) => ({
-        article: VALIDATORS.stripTags(it.article),
-        qty: Number(it.qty || 0),
-        unit: it.unit,
-        length: Number(it.length || 0),
-        breadth: Number(it.breadth || 0),
-        height: Number(it.height || 0),
-        approxWeight: Number(it.approxWeight || 0)
-      }));
+      const items = state.goodsItems.map((it) => {
+        const qty = Number(it.qty || 0);
+        const unitWeight = Number(it.unitWeight || 0);
+        return {
+          article: VALIDATORS.stripTags(it.article),
+          qty,
+          unit: it.unit,
+          length: Number(it.length || 0),
+          breadth: Number(it.breadth || 0),
+          height: Number(it.height || 0),
+          unitWeight,
+          approxWeight: roundMoney(qty * unitWeight)
+        };
+      });
 
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
@@ -2090,8 +2132,11 @@
         if (it.length < 1 || it.length > 500 || it.breadth < 1 || it.breadth > 500 || it.height < 1 || it.height > 500) {
           return showToast(`Article #${i + 1}: L, B, and H must each be between 1 and 500 cm.`, true);
         }
+        if (!Number.isFinite(it.unitWeight) || it.unitWeight < 0.1 || it.unitWeight > 50000) {
+          return showToast(`Article #${i + 1}: weight per box/unit must be between 0.1 and 50,000 kg.`, true);
+        }
         if (!Number.isFinite(it.approxWeight) || it.approxWeight < 0.1 || it.approxWeight > 50000) {
-          return showToast(`Article #${i + 1}: weight must be between 0.1 and 50,000 kg.`, true);
+          return showToast(`Article #${i + 1}: total boxes weight (${it.approxWeight} kg) must be between 0.1 and 50,000 kg.`, true);
         }
       }
 
@@ -2291,6 +2336,33 @@
       }
     });
 
+    const updateStaffCalcPreview = () => {
+      const box = $('sb-calc-preview');
+      if (!box) return;
+      const qty = Math.max(0, Math.round(Number($('sb-qty')?.value || 0)));
+      const l = Math.max(0, Number($('sb-len')?.value || 0));
+      const b = Math.max(0, Number($('sb-brd')?.value || 0));
+      const h = Math.max(0, Number($('sb-hgt')?.value || 0));
+      const uw = Math.max(0, Number($('sb-weight')?.value || 0));
+      const totalWt = roundMoney(qty * uw);
+      const totalVolWt = roundMoney((qty * l * b * h) / 5000);
+      const totalCbm = qty > 0 && l > 0 && b > 0 && h > 0 ? (qty * l * b * h) / 1000000 : 0;
+      const billable = roundMoney(Math.max(totalWt, totalVolWt));
+      box.innerHTML = `
+        <span>Total Boxes: <strong>${qty}</strong></span>
+        <span>•</span>
+        <span>Total Approx Wt (${qty} × ${uw.toFixed(2)} kg): <strong>${totalWt.toFixed(2)} Kg</strong></span>
+        <span>•</span>
+        <span>Vol. Measurement: <strong>${totalVolWt.toFixed(2)} Kg</strong> (${totalCbm.toFixed(3)} m³)</span>
+        <span>•</span>
+        <span>Chargeable: <strong>${billable.toFixed(2)} Kg</strong></span>
+      `;
+    };
+    ['sb-qty', 'sb-len', 'sb-brd', 'sb-hgt', 'sb-weight'].forEach((id) => {
+      $(id)?.addEventListener('input', updateStaffCalcPreview);
+    });
+    updateStaffCalcPreview();
+
     $('staff-book-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!state.adminToken) {
@@ -2311,7 +2383,8 @@
       const length = Number($('sb-len').value || 0);
       const breadth = Number($('sb-brd').value || 0);
       const height = Number($('sb-hgt').value || 0);
-      const approxWeight = Number($('sb-weight').value || 0);
+      const unitWeight = Number($('sb-weight').value || 0);
+      const approxWeight = roundMoney(qty * unitWeight);
       const ratePerKg = Number($('sb-rate').value || 7);
       const loadingPersons = Math.max(0, Math.round(Number($('sb-load-persons').value || 0)));
       const unloadingPersons = Math.max(0, Math.round(Number($('sb-unload-persons').value || 0)));
@@ -2357,6 +2430,7 @@
               length,
               breadth,
               height,
+              unitWeight,
               approxWeight
             }
           ],
@@ -2382,6 +2456,7 @@
         $('sb-load-persons').value = '1';
         $('sb-unload-persons').value = '1';
         $('sb-consignee-hub').value = 'Patna';
+        updateStaffCalcPreview();
         toggleStaffBookPanel(false);
         await loadAdminBookings();
         openDocumentModal(res.booking, 'docket');

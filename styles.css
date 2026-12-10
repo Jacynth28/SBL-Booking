@@ -864,6 +864,21 @@ code {
   margin-bottom: 0;
 }
 
+.item-calc-bar {
+  margin-top: 9px;
+  padding: 7px 11px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  color: #1e3a8a;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Check Cards */
 .options-grid {
   display: grid;
