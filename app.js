@@ -1060,15 +1060,15 @@
 
         <div class="invoice-top">
           <div>
-            <img src="assets/sbl-logo.jpeg" alt="SBL" style="height:66px;object-fit:contain;" />
+            <img src="assets/sbl-logo.jpeg" alt="SBL" class="invoice-top-logo" />
           </div>
-          <div style="font-size:11px;line-height:1.5;">
+          <div class="invoice-company-meta">
             <div><strong>Phone:</strong> ${COMPANY.altPhone} / ${COMPANY.carePhone}</div>
             <div><strong>Email:</strong> ${COMPANY.email}</div>
             <div><strong>Address:</strong> ${COMPANY.address}</div>
             <div><strong>GST:</strong> ${COMPANY.gstNo}</div>
           </div>
-          <div style="text-align:right;font-style:italic;color:#0b3d91;font-weight:700;">
+          <div class="invoice-tagline">
             <div>Your Cargo</div>
             <div>Our Responsibility</div>
           </div>
@@ -1125,12 +1125,12 @@
         </table>
 
         <div class="invoice-totals-row">
-          <div style="font-size:11.5px;">
-            <p style="margin:0 0 6px;"><strong>Chargeable Weight (in words):</strong> ${weightToWords(weightVal)} (${weightVal.toFixed(2)} kg${volWt > 0 ? `, Vol: ${volWt.toFixed(2)} kg` : ''})</p>
-            <p style="margin:0 0 6px;"><strong>Total Amount (in words):</strong> ${amountToWordsINR(p.grandTotal)}</p>
-            <p style="margin:0 0 6px;"><strong>GST Reverse Charge (RCM):</strong> ${b.rcmApplicable ? 'Yes — Tax payable under Reverse Charge' : 'No (Forward Charge)'}</p>
-            <p style="margin:0 0 8px;"><strong>Payment Terms:</strong> ${escapeHtml(b.paymentTerms || 'RTGS/NEFT/Cash as per agreement')} (${escapeHtml(b.basis)})</p>
-            <div style="font-size:10.5px;color:#475569;line-height:1.45;">
+          <div class="invoice-notes-col">
+            <p><strong>Chargeable Weight (in words):</strong> ${weightToWords(weightVal)} (${weightVal.toFixed(2)} kg${volWt > 0 ? `, Vol: ${volWt.toFixed(2)} kg` : ''})</p>
+            <p><strong>Total Amount (in words):</strong> ${amountToWordsINR(p.grandTotal)}</p>
+            <p><strong>GST Reverse Charge (RCM):</strong> ${b.rcmApplicable ? 'Yes — Tax payable under Reverse Charge' : 'No (Forward Charge)'}</p>
+            <p><strong>Payment Terms:</strong> ${escapeHtml(b.paymentTerms || 'RTGS/NEFT/Cash as per agreement')} (${escapeHtml(b.basis)})</p>
+            <div class="invoice-terms">
               <strong>Terms &amp; Conditions:</strong><br/>
               1. Goods are booked at the owner's risk unless insured.<br/>
               2. We are not responsible for loss, damage or delay due to natural calamity or unforeseen circumstances.<br/>
