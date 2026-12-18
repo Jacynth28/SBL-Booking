@@ -1340,7 +1340,7 @@ code {
 }
 
 .docket-sheet {
-  width: min(960px, 100%);
+  width: min(1020px, 100%);
   max-height: 92vh;
   background: #fff;
   border-radius: 16px;
@@ -1394,63 +1394,90 @@ code {
   background: #f3f6fb;
 }
 
-/* Sample Output Docket Layout (Page 1 Faithful) */
+/* Customer Docket Copy (Allcargo-style Grid with SBL Branding) */
+.docket-sample-wrap {
+  color: #0f172a;
+}
+
 .docket-paper {
   background: #fff;
-  border: 2px solid #0b3d91;
-  border-radius: 4px;
-  padding: 16px 18px;
+  border: 2px solid #0f172a;
   color: #0f172a;
-  font-size: 12.5px;
+  font-size: 11px;
+  line-height: 1.32;
   box-shadow: var(--shadow-sm);
 }
 
-.docket-header {
+.docket-top-grid {
   display: grid;
-  grid-template-columns: 1.1fr 1.2fr 0.9fr;
-  gap: 12px;
-  align-items: center;
-  padding-bottom: 10px;
-  border-bottom: 2px solid #0b3d91;
+  grid-template-columns: 1.08fr 0.95fr 1.05fr;
+  border-bottom: 1.5px solid #0f172a;
 }
 
-.docket-logo-wrap img {
-  height: 62px;
+.docket-top-cell {
+  padding: 6px 9px;
+  border-right: 1px solid #0f172a;
+}
+
+.docket-top-cell:last-child {
+  border-right: none;
+}
+
+.docket-support-cell {
+  font-size: 10px;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.docket-logo-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+}
+
+.docket-logo-cell img {
+  max-height: 62px;
+  width: auto;
   object-fit: contain;
 }
 
-.docket-title-center {
-  text-align: center;
+.docket-id-cell {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
-.docket-title-center h2 {
-  font-size: 15px;
+.docket-no-title {
+  font-size: 16px;
   font-weight: 800;
   color: #0f172a;
-  letter-spacing: 0.03em;
+  letter-spacing: -0.01em;
 }
 
-.docket-title-center p {
-  margin: 2px 0;
-  font-size: 11px;
-  color: #475569;
+.docket-nonneg {
+  font-size: 10.5px;
+  font-weight: 600;
+  margin-top: 2px;
 }
 
-.docket-tax-right {
-  font-size: 11.5px;
-  line-height: 1.5;
-  text-align: right;
+.docket-qr-box svg {
+  display: block;
+  border: 1px solid #e2e8f0;
 }
 
 .docket-party-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 0.95fr;
-  border-bottom: 1.5px solid #cbd5e1;
+  grid-template-columns: 1.08fr 1.12fr 0.88fr;
+  border-bottom: 1.5px solid #0f172a;
 }
 
 .docket-party-col {
-  padding: 10px 10px;
-  border-right: 1px solid #cbd5e1;
+  padding: 6px 9px;
+  border-right: 1px solid #0f172a;
 }
 
 .docket-party-col:last-child {
@@ -1459,115 +1486,172 @@ code {
 
 .docket-col-title {
   font-size: 11px;
-  font-weight: 800;
-  color: #0b3d91;
-  text-transform: uppercase;
-  margin-bottom: 6px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 3px;
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.docket-party-name {
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 2px;
 }
 
 .docket-kv {
-  margin: 3px 0;
-  line-height: 1.4;
+  margin: 2px 0;
+  line-height: 1.32;
+  font-size: 10.8px;
 }
 
-.docket-kv strong {
-  color: #0f172a;
+.docket-dispatch-col {
+  font-size: 10.5px;
 }
 
-.docket-middle-grid {
+.docket-dispatch-row {
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 14px;
-  padding: 12px 0;
-  border-bottom: 1.5px solid #cbd5e1;
+  grid-template-columns: 92px 1fr;
+  gap: 4px;
+  margin: 2px 0;
 }
 
-.barcode-cost-box {
+.docket-body-grid {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
-  gap: 10px;
-  align-items: start;
+  grid-template-columns: 1.12fr 0.98fr 0.98fr;
+  border-bottom: 1.5px solid #0f172a;
 }
 
-.barcode-wrap svg {
+.docket-attr-col {
+  border-right: 1px solid #0f172a;
+}
+
+.docket-attr-table {
   width: 100%;
-  height: 54px;
-  display: block;
-}
-
-.docket-num-display {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 14px;
-  font-weight: 800;
-  margin-top: 4px;
-}
-
-.cost-mini-table {
-  width: 100%;
+  height: 100%;
   border-collapse: collapse;
-  font-size: 11.5px;
+  font-size: 10.5px;
+}
+
+.docket-attr-table td {
+  border-bottom: 1px solid #0f172a;
+  border-right: 1px solid #0f172a;
+  padding: 5px 7px;
+  vertical-align: middle;
+}
+
+.docket-attr-table td:last-child {
+  border-right: none;
+}
+
+.docket-attr-table tr:last-child td {
+  border-bottom: none;
+}
+
+.docket-charges-col {
+  border-right: 1px solid #0f172a;
+}
+
+.docket-charges-table {
+  width: 100%;
+  height: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
   font-variant-numeric: tabular-nums;
 }
 
-.cost-mini-table td {
-  padding: 2px 4px;
+.docket-charges-table th,
+.docket-charges-table td {
+  border-bottom: 1px solid #0f172a;
+  padding: 4px 8px;
 }
 
-.cost-mini-table td:last-child {
-  text-align: right;
+.docket-charges-table th {
   font-weight: 700;
+  text-align: left;
+  background: #f8fafc;
 }
 
-.cost-grand-row td {
-  border-top: 1.5px solid #0b3d91;
-  padding-top: 4px;
-  font-size: 13px;
-  color: #0b3d91;
+.docket-charges-table td:last-child {
+  text-align: right;
+}
+
+.docket-charges-table tr:last-child td {
+  border-bottom: none;
+}
+
+.docket-subtotal-row td,
+.docket-grand-row td {
   font-weight: 800;
 }
 
-.docket-items-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11.5px;
-}
-
-.docket-items-table th {
-  background: #0f172a;
-  color: #fff;
-  padding: 5px 6px;
-  text-align: left;
-  font-weight: 700;
-}
-
-.docket-items-table td {
-  border: 1px solid #cbd5e1;
-  padding: 5px 6px;
-}
-
-.docket-footer-grid {
-  display: grid;
-  grid-template-columns: 1.25fr 0.95fr;
-  gap: 16px;
-  padding-top: 10px;
+.docket-grand-row td {
+  background: #f1f5f9;
   font-size: 11px;
 }
 
-.docket-status-line {
-  margin-top: 8px;
-  font-weight: 800;
-  color: #0b3d91;
-}
-
-.ack-box {
-  border-left: 1px dashed #94a3b8;
-  padding-left: 12px;
+.docket-sign-col {
   display: flex;
   flex-direction: column;
+}
+
+.docket-sign-box {
+  padding: 6px 9px;
+  border-bottom: 1px solid #0f172a;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.docket-sign-space {
+  min-height: 52px;
+}
+
+.docket-sign-label {
+  font-size: 10.8px;
+  font-weight: 600;
+}
+
+.docket-company-box {
+  padding: 6px 9px;
+  font-size: 10.8px;
+  line-height: 1.4;
+}
+
+.docket-copy-banner {
+  background: #0f172a;
+  color: #fff;
+  text-align: center;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  padding: 5px 8px;
+}
+
+.docket-bottom-bar {
+  display: flex;
   justify-content: space-between;
-  min-height: 56px;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 6px 9px;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.docket-stamp-meta {
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.docket-footnote {
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: #0f172a;
+  font-weight: 600;
 }
 
 /* Consignment Note / Tax Invoice (Page 2 Faithful) */
@@ -2707,15 +2791,22 @@ code {
     grid-template-columns: 1fr;
   }
 
-  .docket-header,
+  .docket-top-grid,
   .docket-party-grid,
-  .docket-middle-grid,
-  .docket-footer-grid,
+  .docket-body-grid,
   .invoice-top,
   .invoice-meta-grid,
   .invoice-totals-row,
   .invoice-sign-row {
     grid-template-columns: 1fr;
+  }
+
+  .docket-top-cell,
+  .docket-party-col,
+  .docket-attr-col,
+  .docket-charges-col {
+    border-right: none;
+    border-bottom: 1px solid #0f172a;
   }
 
   .admin-modal-backdrop {
@@ -2777,6 +2868,31 @@ code {
     box-shadow: none;
     page-break-inside: avoid;
     break-inside: avoid;
+  }
+
+  .docket-paper {
+    font-size: 9.8px;
+    line-height: 1.26;
+  }
+
+  .docket-top-grid {
+    grid-template-columns: 1.08fr 0.95fr 1.05fr !important;
+  }
+
+  .docket-party-grid {
+    grid-template-columns: 1.08fr 1.12fr 0.88fr !important;
+  }
+
+  .docket-body-grid {
+    grid-template-columns: 1.12fr 0.98fr 0.98fr !important;
+  }
+
+  .docket-logo-cell img {
+    max-height: 52px;
+  }
+
+  .docket-no-title {
+    font-size: 14px;
   }
 
   .invoice-paper {

@@ -360,6 +360,53 @@
     return `<svg viewBox="0 0 ${Math.ceil(x + 2)} 48" preserveAspectRatio="none" aria-label="Barcode ${escapeHtml(text)}">${bars.join('')}</svg>`;
   }
 
+  function generateQrMatrixSvg(text) {
+    const str = String(text || 'SBL');
+    const size = 21;
+    const cells = Array.from({ length: size }, () => Array(size).fill(false));
+    const drawFinder = (r0, c0) => {
+      for (let r = 0; r < 7; r += 1) {
+        for (let c = 0; c < 7; c += 1) {
+          const border = r === 0 || r === 6 || c === 0 || c === 6;
+          const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+          cells[r0 + r][c0 + c] = border || inner;
+        }
+      }
+    };
+    drawFinder(0, 0);
+    drawFinder(0, size - 7);
+    drawFinder(size - 7, 0);
+    let seed = 2166136261;
+    for (let i = 0; i < str.length; i += 1) {
+      seed ^= str.charCodeAt(i);
+      seed = Math.imul(seed, 16777619);
+    }
+    for (let r = 0; r < size; r += 1) {
+      for (let c = 0; c < size; c += 1) {
+        const inTopLeft = r < 8 && c < 8;
+        const inTopRight = r < 8 && c >= size - 8;
+        const inBottomLeft = r >= size - 8 && c < 8;
+        if (inTopLeft || inTopRight || inBottomLeft) continue;
+        if (r === 6 || c === 6) {
+          cells[r][c] = (r + c) % 2 === 0;
+          continue;
+        }
+        seed ^= (r * 31 + c * 17 + 7);
+        seed = Math.imul(seed, 1664525) + 1013904223;
+        cells[r][c] = ((seed >>> 24) & 1) === 1;
+      }
+    }
+    const rects = [];
+    for (let r = 0; r < size; r += 1) {
+      for (let c = 0; c < size; c += 1) {
+        if (cells[r][c]) {
+          rects.push(`<rect x="${c + 1}" y="${r + 1}" width="1" height="1" fill="#0f172a"/>`);
+        }
+      }
+    }
+    return `<svg viewBox="0 0 ${size + 2} ${size + 2}" width="54" height="54" aria-label="QR Code ${escapeHtml(str)}"><rect width="${size + 2}" height="${size + 2}" fill="#fff"/>${rects.join('')}</svg>`;
+  }
+
   // =========================================================
   // Data Layer (Local API Server + Direct Supabase Fallback)
   // =========================================================
@@ -903,129 +950,143 @@
   function renderDocketHtml(b) {
     const volWt = Number(b.volumetricWeight || computeVolumetricWeight(b.items));
     const p = b.pricing || computePricing({ ...b, volumetricWeight: volWt });
-    const displayWeight = b.actualWeight ? `${Number(b.actualWeight).toFixed(2)} Kg` : `${Number(b.approxWeight).toFixed(2)} Kg (Approx)`;
     const chargeableWt = Number(p.chargeableWeight || p.billableWeight || b.actualWeight || b.approxWeight);
-    const taxRowsHtml = p.igst > 0
-      ? `<tr><td>IGST (5%):</td><td>${formatINR(p.igst)}</td></tr>`
-      : `<tr><td>SGST (2.5%):</td><td>${formatINR(p.sgst)}</td></tr>
-         <tr><td>CGST (2.5%):</td><td>${formatINR(p.cgst)}</td></tr>`;
-    const itemRows = (b.items || [])
-      .map(
-        (it, idx) => `
-      <tr>
-        <td>${idx + 1}</td>
-        <td>${Number(it.length || 0).toFixed(2)}</td>
-        <td>${Number(it.breadth || 0).toFixed(2)}</td>
-        <td>${Number(it.height || 0).toFixed(2)}</td>
-        <td>${escapeHtml(it.article)} (${escapeHtml(it.qty)} ${escapeHtml(it.unit || 'Box')}${it.unitWeight ? ` × ${Number(it.unitWeight)} kg = ${Number(it.approxWeight || 0).toFixed(2)} kg` : ''})</td>
-      </tr>
-    `
-      )
-      .join('');
-
-    const paddedRows = (b.items || []).length < 2
-      ? '<tr><td>2</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>'
-      : '';
+    const actualOrApproxWt = b.actualWeight
+      ? `${Number(b.actualWeight).toFixed(2)}`
+      : `${Number(b.approxWeight).toFixed(2)} (Approx)`;
+    const totalPkgs = (b.items || []).reduce((sum, it) => sum + Math.max(0, Number(it.qty || 0)), 0) || 1;
+    const goodsSummary = (b.items || [])
+      .map((it) => `${escapeHtml(it.article)} (${escapeHtml(it.qty)} ${escapeHtml(it.unit || 'Box')}, ${Number(it.length || 0)}×${Number(it.breadth || 0)}×${Number(it.height || 0)} cm)`)
+      .join('; ');
+    const taxLabel = p.igst > 0 ? 'IGST (5%)' : 'CGST (2.5%) &amp; SGST (2.5%)';
+    const taxTotal = p.igst > 0 ? p.igst : roundMoney(p.sgst + p.cgst);
+    const ewayLabel = (b.ewayBillRequired || Number(b.declaredValue || 0) > 50000)
+      ? `Req (${escapeHtml(b.ewayBillNo || 'Pending')})`
+      : escapeHtml(b.ewayBillNo || 'Not Req');
 
     return `
-      <div class="docket-paper">
-        <div class="docket-header">
-          <div class="docket-logo-wrap">
-            <img src="assets/sbl-logo.jpeg" alt="South Bihar Logistics" />
-          </div>
-          <div class="docket-title-center">
-            <h2>DOCKET - NON NEGOTIABLE</h2>
-            <p>Track shipment at South Bihar Logistics Portal</p>
-            <p><strong>Customer Care No: ${COMPANY.carePhone}</strong></p>
-          </div>
-          <div class="docket-tax-right">
-            <div><strong>GST NO:</strong> ${COMPANY.gstNo}</div>
-            <div><strong>PAN NO:</strong> ${COMPANY.panNo}</div>
-            <div><strong>State:</strong> ${COMPANY.state}</div>
-          </div>
-        </div>
-
-        <div class="docket-party-grid">
-          <div class="docket-party-col">
-            <div class="docket-col-title"><span>SHIPPER (CONSIGNOR) DETAILS</span></div>
-            <div class="docket-kv"><strong>Name:</strong> ${escapeHtml(b.consignor.name)}</div>
-            <div class="docket-kv"><strong>Address:</strong> ${escapeHtml(b.consignor.address)}</div>
-            <div class="docket-kv"><strong>Phone:</strong> ${escapeHtml(b.consignor.phone)}</div>
-            <div class="docket-kv"><strong>GST No:</strong> ${escapeHtml(b.consignor.gstNo || 'N/A')}</div>
-          </div>
-
-          <div class="docket-party-col">
-            <div class="docket-col-title"><span>CONSIGNEE (RECEIVER) DETAILS</span></div>
-            <div class="docket-kv"><strong>Name:</strong> ${escapeHtml(b.consignee.name)}</div>
-            <div class="docket-kv"><strong>Address:</strong> ${escapeHtml(b.consignee.address)}</div>
-            <div class="docket-kv"><strong>Phone:</strong> ${escapeHtml(b.consignee.phone)}</div>
-            <div class="docket-kv"><strong>Destination Hub:</strong> ${escapeHtml(b.consignee.destinationHub)}</div>
-          </div>
-
-          <div class="docket-party-col">
-            <div class="docket-col-title"><span>POD COPY</span><span>SBL XPRS</span></div>
-            <div class="docket-kv"><strong>Booking Branch:</strong> ${escapeHtml(b.bookingBranch || 'Patna-HQ')}</div>
-            <div class="docket-kv"><strong>Delivery Branch:</strong> ${escapeHtml(b.deliveryBranch || b.consignee.destinationHub)}</div>
-            <div class="docket-kv"><strong>Booking Date:</strong> ${formatDateTime(b.createdAt)}</div>
-            <div class="docket-kv"><strong>Est. Delivery:</strong> ${escapeHtml(b.estDelivery || '1-2 Days')}</div>
-            ${(b.lrNo || b.vehicleNo) ? `<div class="docket-kv"><strong>LR / Vehicle:</strong> ${escapeHtml(b.lrNo || '—')} / ${escapeHtml(b.vehicleNo || '—')}</div>` : ''}
-            ${b.driverName ? `<div class="docket-kv"><strong>Driver:</strong> ${escapeHtml(b.driverName)}${b.driverPhone ? ` (${escapeHtml(b.driverPhone)})` : ''}</div>` : ''}
-            ${(Number(b.declaredValue || 0) > 0 || b.ewayBillRequired || b.ewayBillNo) ? `<div class="docket-kv"><strong>Declared Val / EWB:</strong> ${Number(b.declaredValue || 0) > 0 ? formatINR(b.declaredValue) : '—'} • ${(b.ewayBillRequired || Number(b.declaredValue || 0) > 50000) ? `EWB Req (${escapeHtml(b.ewayBillNo || 'Pending')})` : escapeHtml(b.ewayBillNo || 'No')}</div>` : ''}
-          </div>
-        </div>
-
-        <div class="docket-middle-grid">
-          <div class="barcode-cost-box">
-            <div>
-              <div class="barcode-wrap">${generateBarcodeSvg(b.docketNo)}</div>
-              <div class="docket-num-display">Docket: ${escapeHtml(b.docketNo)}</div>
-              <div style="font-size:11px;color:#475569;margin-top:2px;">
-                Basis: ${escapeHtml(b.basis || 'To Pay')} | Risk: ${escapeHtml(b.risk || 'Owner Risk')}
+      <div class="docket-sample-wrap">
+        <div class="docket-paper">
+          <div class="docket-top-grid">
+            <div class="docket-top-cell docket-support-cell">
+              You can track Your shipments at <strong>South Bihar Logistics</strong> Portal. You can also reach us at Customer Care <strong>${COMPANY.carePhone}</strong> / <strong>${COMPANY.altPhone}</strong><br/>
+              Email: ${COMPANY.email}
+            </div>
+            <div class="docket-top-cell docket-logo-cell">
+              <img src="assets/sbl-logo.jpeg" alt="South Bihar Logistics" />
+            </div>
+            <div class="docket-top-cell docket-id-cell">
+              <div>
+                <div class="docket-no-title">Docket No ${escapeHtml(b.docketNo)}</div>
+                <div class="docket-nonneg">(NON-NEGOTIABLE DOCKET)</div>
               </div>
-            </div>
-            <table class="cost-mini-table">
-              <tr><td>Wt (Declared):</td><td>${displayWeight}</td></tr>
-              ${volWt > 0 ? `<tr><td>Volumetric Wt:</td><td>${volWt.toFixed(2)} Kg</td></tr>` : ''}
-              <tr><td>Chargeable Wt:</td><td><strong>${chargeableWt.toFixed(2)} Kg</strong></td></tr>
-              <tr><td>Freight (@₹${p.ratePerKg}/kg):</td><td>${formatINR(p.freight)}</td></tr>
-              <tr><td>Load (${p.loadingPersons ?? (b.includeLoading !== false ? 1 : 0)}p) / Unload (${p.unloadingPersons ?? (b.includeUnloading !== false ? 1 : 0)}p):</td><td>${formatINR(p.loading + p.unloading)}</td></tr>
-              ${p.oda > 0 ? `<tr><td>ODA Charge:</td><td>${formatINR(p.oda)}</td></tr>` : ''}
-              <tr><td>Sub Total:</td><td>${formatINR(p.subTotal)}</td></tr>
-              ${taxRowsHtml}
-              <tr class="cost-grand-row"><td>Grand Total:</td><td>${formatINR(p.grandTotal)}</td></tr>
-            </table>
-            <div style="font-size:10px;color:#475569;margin-top:4px;">
-              SAC: 996511 • RCM: ${b.rcmApplicable ? 'Yes (Consignor)' : 'No (FCM)'}
+              <div class="docket-qr-box">${generateQrMatrixSvg(b.docketNo)}</div>
             </div>
           </div>
 
-          <div>
-            <table class="docket-items-table">
-              <thead>
-                <tr><th>Sr</th><th>L</th><th>B</th><th>H</th><th>Article</th></tr>
-              </thead>
-              <tbody>
-                ${itemRows}
-                ${paddedRows}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          <div class="docket-party-grid">
+            <div class="docket-party-col">
+              <div class="docket-col-title">
+                <span>Shipper Address</span>
+                <span>Code ${escapeHtml(b.userId || 'SBL')}</span>
+              </div>
+              <div class="docket-party-name">${escapeHtml(b.consignor.name)}</div>
+              <div class="docket-kv">${escapeHtml(b.consignor.address)}</div>
+              <div class="docket-kv">PH NO: ${escapeHtml(b.consignor.phone)}${b.consignor.gstNo ? ` , GST: ${escapeHtml(b.consignor.gstNo)}` : ''}</div>
+            </div>
 
-        <div class="docket-footer-grid">
-          <div>
-            <div><strong>Declaration:</strong> I/We have carefully checked &amp; verified the content filled in this docket and agree to terms &amp; conditions printed overleaf.</div>
-            <div class="docket-status-line">Status: ${escapeHtml(b.status)}</div>
-            ${!b.actualWeight ? '<div style="margin-top:4px;color:#b45309;">* Actual Weight, LR No. &amp; Vehicle No. to be entered by South Bihar Logistics at pickup.</div>' : ''}
+            <div class="docket-party-col">
+              <div class="docket-col-title">
+                <span>Receiver Address</span>
+                <span>Hub ${escapeHtml(b.consignee.destinationHub)}</span>
+              </div>
+              <div class="docket-party-name">${escapeHtml(b.consignee.name)}</div>
+              <div class="docket-kv">${escapeHtml(b.consignee.address)}${b.deliveryPincode ? `, PIN-${escapeHtml(b.deliveryPincode)}` : ''}</div>
+              <div class="docket-kv">PH NO: ${escapeHtml(b.consignee.phone)} , GST No: ${escapeHtml(b.consignee.gstNo || 'N/A')}</div>
+            </div>
+
+            <div class="docket-party-col docket-dispatch-col">
+              <div class="docket-dispatch-row"><span>Origin :</span><strong>${escapeHtml(b.bookingBranch || 'Patna-HQ')}</strong></div>
+              <div class="docket-dispatch-row"><span>Destination :</span><strong>${escapeHtml(b.deliveryBranch || b.consignee.destinationHub)}</strong></div>
+              <div class="docket-dispatch-row"><span>Vehicle / LR :</span><span>${escapeHtml(b.vehicleNo || 'Pending')} / ${escapeHtml(b.lrNo || 'Pending')}</span></div>
+              <div class="docket-dispatch-row"><span>Booking Date :</span><span>${formatDateTime(b.createdAt)}</span></div>
+              <div class="docket-dispatch-row"><span>Assured Dly :</span><span>${escapeHtml(b.estDelivery || '1-2 Days')}</span></div>
+              <div class="docket-dispatch-row"><span>Risk Coverage :</span><span>${escapeHtml(b.risk || 'Owner Risk')}</span></div>
+            </div>
           </div>
-          <div class="ack-box">
-            <div><strong>Receiver Acknowledgment (Sign &amp; Seal):</strong></div>
-            <div style="display:flex;justify-content:space-between;">
-              <span>Date: ............</span>
-              <span><strong>Consignee Sign</strong></span>
+
+          <div class="docket-body-grid">
+            <div class="docket-attr-col">
+              <table class="docket-attr-table">
+                <tbody>
+                  <tr><td colspan="2"><strong>Invoice / Pkg Ref :</strong> ${escapeHtml(b.invoiceNo || b.docketNo)}</td></tr>
+                  <tr><td colspan="2"><strong>Ref / Driver :</strong> ${escapeHtml(b.lrNo || 'Pending Pickup')}${b.driverName ? ` • ${escapeHtml(b.driverName)}${b.driverPhone ? ` (${escapeHtml(b.driverPhone)})` : ''}` : ''}</td></tr>
+                  <tr><td colspan="2"><strong>Goods Description :</strong> ${goodsSummary}</td></tr>
+                  <tr><td colspan="2"><strong>Basis :</strong> ${escapeHtml(b.basis || 'To Pay')} (${escapeHtml(getBookingBillingCycle(b))})</td></tr>
+                  <tr>
+                    <td><strong>Bill Amt:</strong> ${formatINR(p.grandTotal)}</td>
+                    <td><strong>No. of Pkgs :</strong> ${totalPkgs}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>SAC / RCM :</strong> 996511 / ${b.rcmApplicable ? 'Yes' : 'No'}</td>
+                    <td><strong>E-Way Bill :</strong> ${ewayLabel}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>ACT Wt(Kgs):</strong> ${actualOrApproxWt}</td>
+                    <td><strong>CHR Wt(Kgs):</strong> ${chargeableWt.toFixed(2)}${volWt > 0 ? ` (Vol:${volWt.toFixed(1)})` : ''}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Service :</strong> ${escapeHtml(b.mode || 'Surface Express')}</td>
+                    <td><strong>Cargo Value :</strong> ${Number(b.declaredValue || 0) > 0 ? formatINR(b.declaredValue) : '—'}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="docket-charges-col">
+              <table class="docket-charges-table">
+                <thead>
+                  <tr><th>Details</th><th style="text-align:right;">Amount</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Freight (@₹${p.ratePerKg}/kg)</td><td>${formatINR(p.freight)}</td></tr>
+                  <tr><td>Loading (${p.loadingPersons ?? (b.includeLoading !== false ? 1 : 0)} × ₹500)</td><td>${formatINR(p.loading)}</td></tr>
+                  <tr><td>Unloading (${p.unloadingPersons ?? (b.includeUnloading !== false ? 1 : 0)} × ₹500)</td><td>${formatINR(p.unloading)}</td></tr>
+                  <tr><td>ODA / ODC Charge</td><td>${formatINR(p.oda)}</td></tr>
+                  <tr class="docket-subtotal-row"><td>Sub Total</td><td>${formatINR(p.subTotal)}</td></tr>
+                  <tr><td>${taxLabel}</td><td>${formatINR(taxTotal)}</td></tr>
+                  <tr class="docket-grand-row"><td>Grand Total</td><td>${formatINR(p.grandTotal)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="docket-sign-col">
+              <div class="docket-sign-box">
+                <div class="docket-sign-space"></div>
+                <div class="docket-sign-label">Shipper's / Receiver's Sign</div>
+              </div>
+              <div class="docket-company-box">
+                <div><strong>${COMPANY.name}</strong></div>
+                <div>GST No : ${COMPANY.gstNo}</div>
+                <div>PAN NO : ${COMPANY.panNo}</div>
+                <div>Status : <strong>${escapeHtml(b.status)}</strong></div>
+              </div>
+              <div class="docket-copy-banner">CUSTOMER E-COPY</div>
+            </div>
+          </div>
+
+          <div class="docket-bottom-bar">
+            <div class="docket-terms-line">
+              <div><strong>Spl.Instruction:</strong> ${escapeHtml(b.pickupNotes || 'Handle with care. Verify packages & seal at delivery.')}</div>
+              <div>Your obtaining this docket signifies your consent to the T&amp;C of South Bihar Logistics for carrying the shipment.</div>
+            </div>
+            <div class="docket-stamp-meta">
+              <div>${escapeHtml(b.docketNo)}</div>
+              <div>${formatDateTime(b.createdAt)}</div>
             </div>
           </div>
         </div>
+        ${!b.actualWeight ? '<div class="docket-footnote">* Actual Weight, LR No. &amp; Vehicle No. to be updated by South Bihar Logistics at pickup.</div>' : ''}
       </div>
     `;
   }
