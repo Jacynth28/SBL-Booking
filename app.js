@@ -1200,6 +1200,7 @@
           </div>
           <div class="dd-quick-actions no-print">
             ${state.adminToken && b.status !== 'Voided' ? `<button type="button" class="btn btn-sm btn-accent js-open-edit-from-doc" data-docket="${escapeHtml(b.docketNo)}">Edit Docket / Vehicle &amp; Pickup</button>` : ''}
+            ${state.adminToken ? `<button type="button" class="btn btn-sm btn-danger-outline js-delete-from-doc" data-docket="${escapeHtml(b.docketNo)}">Delete Docket</button>` : ''}
             <button type="button" class="btn btn-sm btn-primary js-switch-doc" data-mode="docket">Customer Booking Confirmation</button>
             <button type="button" class="btn btn-sm btn-outline-dark js-switch-doc" data-mode="invoice">Tax Invoice / Bill</button>
           </div>
@@ -1317,9 +1318,18 @@
         openPickupEditor(btn.dataset.docket);
       });
     });
+    area.querySelectorAll('.js-delete-from-doc').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handleAdminDelete(btn.dataset.docket);
+      });
+    });
     const docEditBtn = $('docket-edit-btn');
     if (docEditBtn) {
       docEditBtn.classList.toggle('hidden', !(state.adminToken && booking.status !== 'Voided'));
+    }
+    const docDeleteBtn = $('docket-delete-btn');
+    if (docDeleteBtn) {
+      docDeleteBtn.classList.toggle('hidden', !state.adminToken);
     }
     const waBtn = $('whatsapp-share-btn');
     if (waBtn) {
@@ -1649,6 +1659,20 @@
     if (docketsSummaryEl) {
       docketsSummaryEl.textContent = `Total Dockets: ${totalDocketsCount} (Active: ${activeAll.length}${voidedAllCount > 0 ? ` • Voided: ${voidedAllCount}` : ''}) — Showing ${rows.length} in current view`;
     }
+    const delSelect = $('admin-del-docket-select');
+    if (delSelect) {
+      const prevDel = delSelect.value;
+      delSelect.innerHTML = [
+        '<option value="">-- Choose a Docket --</option>',
+        ...state.adminBookings.map((b) => {
+          const grand = formatINR((b.pricing || computePricing(b)).grandTotal);
+          return `<option value="${escapeHtml(b.docketNo)}">${escapeHtml(b.docketNo)} — ${escapeHtml(b.consignor?.name || 'Customer')} (${grand} • ${escapeHtml(b.status)})</option>`;
+        })
+      ].join('');
+      if ([...delSelect.options].some((o) => o.value === prevDel)) {
+        delSelect.value = prevDel;
+      }
+    }
 
     $('admin-kpi-grid').innerHTML = `
       <div class="kpi-card"><span>Today's Bookings (${formatDateOnly(new Date().toISOString())})</span><strong>${todayRows.length}</strong><div style="font-size:0.74rem;color:#64748b;">${formatINR(todayRevenue)}</div></div>
@@ -1820,7 +1844,7 @@
               <button type="button" class="btn btn-xs btn-accent js-admin-pickup" data-docket="${escapeHtml(b.docketNo)}">Edit Docket / Pickup</button>
               <button type="button" class="btn btn-xs btn-secondary js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="docket">Customer Copy</button>
               <button type="button" class="btn btn-xs btn-outline-dark js-admin-doc" data-docket="${escapeHtml(b.docketNo)}" data-mode="invoice">Tax Invoice</button>
-              <button type="button" class="btn btn-xs btn-danger-outline js-admin-delete" data-docket="${escapeHtml(b.docketNo)}">Delete</button>
+              <button type="button" class="btn btn-xs btn-danger-outline js-admin-delete" data-docket="${escapeHtml(b.docketNo)}">Delete Docket</button>
             </div>
           </td>
         </tr>
@@ -1858,25 +1882,34 @@
     });
   }
 
-  async function handleAdminDelete(docketNo) {
-    const existing = state.adminBookings.find((x) => x.docketNo === docketNo);
+  async function handleAdminDelete(docketNo, reason = 'Admin deleted entry') {
+    const cleanDocket = String(docketNo || '').trim().toUpperCase();
+    if (!cleanDocket) return false;
+    const cleanReason = String(reason || '').trim() || 'Admin deleted entry';
+    const existing = state.adminBookings.find((x) => x.docketNo === cleanDocket);
     const extraWarn = existing?.status === 'Delivered' ? '\nWarning: This docket is currently marked Delivered.' : '';
     const confirmed = window.confirm(
-      `Permanently delete docket ${docketNo}?${extraWarn}\n\nThis removes the booking from the list while preserving an audit record.`
+      `Permanently delete docket ${cleanDocket}?${extraWarn}\n\nThis removes the booking from the list while preserving an audit record.`
     );
-    if (!confirmed) return;
+    if (!confirmed) return false;
     try {
-      await deleteAdminBooking(docketNo, 'Admin deleted entry');
-      if (state.editingDocket === docketNo) {
+      await deleteAdminBooking(cleanDocket, cleanReason);
+      if (state.editingDocket === cleanDocket) {
         state.editingDocket = null;
         $('admin-pickup-editor').classList.add('hidden');
         $('admin-pickup-editor').innerHTML = '';
       }
-      showToast(`Deleted docket ${docketNo}.`);
+      if (state.activeDocBooking?.docketNo === cleanDocket) {
+        state.activeDocBooking = null;
+        $('docket-modal')?.classList.add('hidden');
+      }
+      showToast(`Deleted docket ${cleanDocket}.`);
       await loadAdminBookings();
       refreshCustomerBookings();
+      return true;
     } catch (err) {
       showToast(err.message, true);
+      return false;
     }
   }
 
@@ -2526,6 +2559,9 @@
     $('admin-pin-view')?.classList.remove('hidden');
     $('admin-lock-btn')?.classList.add('hidden');
     $('admin-change-pin-form')?.classList.add('hidden');
+    $('admin-delete-docket-form')?.classList.add('hidden');
+    if ($('admin-del-docket-select')) $('admin-del-docket-select').innerHTML = '<option value="">-- Choose a Docket --</option>';
+    if ($('admin-del-reason')) $('admin-del-reason').value = '';
     if ($('admin-pin-input')) $('admin-pin-input').value = '';
     if ($('admin-date-filter')) $('admin-date-filter').value = '';
     if ($('admin-kpi-grid')) $('admin-kpi-grid').innerHTML = '';
@@ -2823,6 +2859,9 @@
     $('docket-edit-btn')?.addEventListener('click', () => {
       if (state.activeDocBooking) openPickupEditor(state.activeDocBooking.docketNo);
     });
+    $('docket-delete-btn')?.addEventListener('click', () => {
+      if (state.activeDocBooking) handleAdminDelete(state.activeDocBooking.docketNo);
+    });
     $('print-doc-btn').addEventListener('click', () => window.print());
     $('close-docket-modal').addEventListener('click', () => $('docket-modal').classList.add('hidden'));
     $('docket-modal').addEventListener('click', (e) => {
@@ -2903,7 +2942,35 @@
     });
 
     $('admin-change-pin-toggle')?.addEventListener('click', () => {
+      $('admin-delete-docket-form')?.classList.add('hidden');
       $('admin-change-pin-form')?.classList.toggle('hidden');
+    });
+
+    $('admin-delete-docket-toggle')?.addEventListener('click', () => {
+      $('admin-change-pin-form')?.classList.add('hidden');
+      $('admin-delete-docket-form')?.classList.toggle('hidden');
+    });
+
+    $('admin-delete-docket-cancel')?.addEventListener('click', () => {
+      $('admin-delete-docket-form')?.classList.add('hidden');
+      if ($('admin-del-docket-select')) $('admin-del-docket-select').value = '';
+      if ($('admin-del-reason')) $('admin-del-reason').value = '';
+    });
+
+    $('admin-delete-docket-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const docketNo = $('admin-del-docket-select')?.value || '';
+      const reason = $('admin-del-reason')?.value.trim() || 'Admin deleted entry';
+      if (!docketNo) {
+        showToast('Please select a docket to delete.', true);
+        return;
+      }
+      const deleted = await handleAdminDelete(docketNo, reason);
+      if (deleted) {
+        $('admin-delete-docket-form')?.classList.add('hidden');
+        if ($('admin-del-docket-select')) $('admin-del-docket-select').value = '';
+        if ($('admin-del-reason')) $('admin-del-reason').value = '';
+      }
     });
 
     $('admin-change-pin-cancel')?.addEventListener('click', () => {

@@ -1847,6 +1847,17 @@ code {
   padding: 12px;
 }
 
+.admin-delete-docket-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 12px;
+}
+
 .admin-workspace {
   flex: 1;
   padding: 20px 26px 40px;

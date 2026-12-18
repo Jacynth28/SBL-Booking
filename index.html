@@ -698,6 +698,7 @@
         </div>
         <div class="toolbar-actions">
           <button type="button" id="docket-edit-btn" class="btn btn-sm btn-accent hidden">Edit Docket / Vehicle &amp; Pickup</button>
+          <button type="button" id="docket-delete-btn" class="btn btn-sm btn-danger-outline hidden">Delete Docket</button>
           <a id="whatsapp-share-btn" href="https://wa.me/919155014226" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-whatsapp">Share on WhatsApp</a>
           <button type="button" id="print-doc-btn" class="btn btn-primary btn-sm">
             Print / Save PDF
@@ -778,6 +779,7 @@
             <input id="admin-search-input" type="text" maxlength="60" placeholder="Docket, client, phone, district, vehicle, assignee..." />
           </div>
           <div class="control-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="admin-delete-docket-toggle" class="btn btn-sm btn-danger-outline">Delete Docket</button>
             <button type="button" id="admin-change-pin-toggle" class="btn btn-sm btn-outline-dark">Change PIN</button>
             <button type="button" id="admin-export-csv" class="btn btn-sm btn-secondary">Export Excel (.xlsx)</button>
           </div>
@@ -795,6 +797,23 @@
           <div class="control-actions" style="display:flex;gap:8px;">
             <button type="submit" class="btn btn-sm btn-primary">Save New PIN</button>
             <button type="button" id="admin-change-pin-cancel" class="btn btn-sm btn-outline-dark">Cancel</button>
+          </div>
+        </form>
+
+        <form id="admin-delete-docket-form" class="admin-delete-docket-bar hidden">
+          <div class="control-group grow">
+            <label for="admin-del-docket-select">Select Docket to Delete</label>
+            <select id="admin-del-docket-select" required>
+              <option value="">-- Choose a Docket --</option>
+            </select>
+          </div>
+          <div class="control-group grow">
+            <label for="admin-del-reason">Reason (Optional)</label>
+            <input id="admin-del-reason" type="text" maxlength="120" placeholder="Duplicate / Test entry / Cancelled" />
+          </div>
+          <div class="control-actions" style="display:flex;gap:8px;">
+            <button type="submit" class="btn btn-sm btn-danger-outline">Confirm Delete Docket</button>
+            <button type="button" id="admin-delete-docket-cancel" class="btn btn-sm btn-outline-dark">Cancel</button>
           </div>
         </form>
 
