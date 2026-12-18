@@ -2900,6 +2900,31 @@
       e.preventDefault();
       handleTrackLookup($('hero-docket-input').value);
     });
+
+    // Hero Command Widget Tabs (Track / Pincode / Estimate)
+    document.querySelectorAll('.hw-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const key = tab.dataset.hwTab;
+        document.querySelectorAll('.hw-tab').forEach((t) => t.classList.toggle('active', t === tab));
+        ['track', 'pincode', 'quote'].forEach((paneKey) => {
+          $(`hw-pane-${paneKey}`)?.classList.toggle('hidden', paneKey !== key);
+        });
+      });
+    });
+
+    $('hero-pin-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const pin = ($('hero-pin-input')?.value || '').replace(/\s+/g, '').trim();
+      const out = $('hero-pin-result');
+      if (!out || !window.SblPincodeService) return;
+      const res = window.SblPincodeService.lookupBiharPincode(pin);
+      out.classList.remove('hidden');
+      out.classList.toggle('warn', !res.serviceable || Boolean(res.odaSuggested));
+      out.textContent = res.message;
+      if ($('pin-check-input') && pin.length === 6) {
+        $('pin-check-input').value = pin;
+      }
+    });
     $('track-page-btn').addEventListener('click', () => {
       handleTrackLookup($('track-page-input').value);
     });

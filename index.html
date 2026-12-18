@@ -12,6 +12,26 @@
 <body>
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
+  <!-- Top Enterprise Utility Bar -->
+  <div class="top-utility-bar no-print">
+    <div class="container utility-inner">
+      <div class="utility-left">
+        <span><strong>GSTIN:</strong> 10GUXPK9546L1ZQ</span>
+        <span class="u-sep">|</span>
+        <span>Patna HQ &amp; Hajipur Registered Office</span>
+        <span class="u-sep">|</span>
+        <span>All 38 Districts of Bihar</span>
+      </div>
+      <div class="utility-right">
+        <a href="https://wa.me/919155014226" target="_blank" rel="noopener noreferrer">WhatsApp: +91 9155014226</a>
+        <span class="u-sep">|</span>
+        <a href="tel:8709167077">Dispatch: +91 8709167077</a>
+        <span class="u-sep">|</span>
+        <a href="mailto:Babatransport017@gmail.com">Babatransport017@gmail.com</a>
+      </div>
+    </div>
+  </div>
+
   <!-- Top Navigation -->
   <header class="navbar no-print">
     <div class="container nav-inner">
@@ -25,7 +45,7 @@
 
       <nav class="nav-links" aria-label="Primary">
         <a href="#home" class="nav-link">Home</a>
-        <a href="#services" class="nav-link">Tariff &amp; Services</a>
+        <a href="#services" class="nav-link">Solutions &amp; Tariff</a>
         <a href="#booking" class="nav-link">Book Shipment</a>
         <a href="#track" class="nav-link">Track &amp; History</a>
       </nav>
@@ -47,21 +67,23 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="eyebrow-badge">
-            <span>GSTIN: 10GUXPK9546L1ZQ</span>
+            <span class="eyebrow-dot"></span>
+            <span>ENTERPRISE SURFACE EXPRESS</span>
             <span class="sep">•</span>
-            <span>Patna to Across Bihar</span>
+            <span>PATNA TO ALL 38 BIHAR DISTRICTS</span>
           </div>
-          <h1>Book Cargo Across Bihar with Instant <span class="accent-text">Docket Confirmation</span></h1>
+          <h1>Reliable Surface Cargo &amp; Instant <span class="accent-text">Docket Confirmation</span></h1>
           <p class="hero-subtitle">
-            Register once, enter your goods dimensions (<strong>L × B × H</strong>) and approximate weight, and receive an instant non-negotiable docket copy. South Bihar Logistics verifies actual weight, LR No., and vehicle dispatch details at pickup.
+            Register once, enter box dimensions (<strong>L × B × H</strong>) and approximate weight, and receive an instant non-negotiable docket copy &amp; GST invoice. South Bihar Logistics verifies actual weight, LR No., and vehicle dispatch at pickup.
           </p>
 
           <div class="hero-cta-row">
-            <a href="#booking" class="btn btn-primary btn-lg">
+            <a href="#booking" class="btn btn-accent btn-lg">
               Book a Shipment
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </a>
             <a href="#track" class="btn btn-outline-light btn-lg">Track Docket</a>
+            <a href="#services" class="btn btn-outline-light btn-lg">Check Pincode &amp; Rate</a>
           </div>
 
           <div class="tariff-strip">
@@ -71,15 +93,15 @@
             </div>
             <div class="tariff-chip">
               <span class="chip-label">Loading / Unloading</span>
-              <span class="chip-val">₹500 each side</span>
+              <span class="chip-val">₹500 / person</span>
             </div>
             <div class="tariff-chip">
               <span class="chip-label">ODA Charges</span>
-              <span class="chip-val">₹800 (Out of Area)</span>
+              <span class="chip-val">₹800 (Off-Hub)</span>
             </div>
             <div class="tariff-chip">
-              <span class="chip-label">GST</span>
-              <span class="chip-val">5% (2.5% + 2.5%)</span>
+              <span class="chip-label">GST Billing</span>
+              <span class="chip-val">5% (FCM / RCM)</span>
             </div>
           </div>
         </div>
@@ -88,27 +110,96 @@
           <div class="quick-track-card">
             <div class="card-header-row">
               <div>
-                <span class="mini-label">LIVE SHIPMENT LOOKUP</span>
-                <h2>Track Your Docket</h2>
+                <span class="mini-label">SELF-SERVICE COMMAND DESK</span>
+                <h2>Track, Verify &amp; Estimate</h2>
               </div>
               <span class="status-tag">24×7 Dispatch</span>
             </div>
 
-            <form id="hero-track-form" class="hero-track-form" novalidate>
-              <label for="hero-docket-input" class="sr-only">Docket Number</label>
-              <input id="hero-docket-input" type="text" maxlength="40" placeholder="Enter your Docket No. (e.g. SBL/26-27/...)" />
-              <button type="submit" class="btn btn-accent">Track</button>
-            </form>
+            <div class="hero-widget-tabs" role="tablist">
+              <button type="button" class="hw-tab active" data-hw-tab="track">Track Docket</button>
+              <button type="button" class="hw-tab" data-hw-tab="pincode">Pincode Reach</button>
+              <button type="button" class="hw-tab" data-hw-tab="quote">Quick Estimate</button>
+            </div>
+
+            <div id="hw-pane-track" class="hw-pane">
+              <form id="hero-track-form" class="hero-track-form" novalidate>
+                <label for="hero-docket-input" class="sr-only">Docket Number</label>
+                <input id="hero-docket-input" type="text" maxlength="40" placeholder="Enter Docket No. (e.g. SBL2026120001)" />
+                <button type="submit" class="btn btn-primary">Track</button>
+              </form>
+              <p class="hw-hint">Instant 5-stage tracking from Patna HQ pickup to final POD delivery.</p>
+            </div>
+
+            <div id="hw-pane-pincode" class="hw-pane hidden">
+              <form id="hero-pin-form" class="hero-track-form" novalidate>
+                <label for="hero-pin-input" class="sr-only">6-Digit Bihar PIN Code</label>
+                <input id="hero-pin-input" type="tel" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit Bihar PIN (e.g. 844101)" />
+                <button type="submit" class="btn btn-primary">Check PIN</button>
+              </form>
+              <div id="hero-pin-result" class="hw-pin-result hidden"></div>
+              <p class="hw-hint">Verify district hub mapping, transit SLA, and ODA status across Bihar.</p>
+            </div>
+
+            <div id="hw-pane-quote" class="hw-pane hidden">
+              <div class="hw-quote-box">
+                <div>
+                  <strong>Standard Surface Freight: ₹7 / kg</strong>
+                  <p>Calculate exact freight, volumetric weight (L×B×H÷5000), loading/unloading &amp; 5% GST in seconds.</p>
+                </div>
+                <a href="#qcalc-district" class="btn btn-primary btn-block">Open Instant Rate Calculator →</a>
+              </div>
+            </div>
 
             <div class="service-pillars">
-              <div class="pillar"><span>🚚</span> Transport</div>
-              <div class="pillar"><span>📦</span> Cargo</div>
-              <div class="pillar"><span>✉️</span> Parcel</div>
-              <div class="pillar"><span>🧾</span> Freight</div>
-              <div class="pillar"><span>🏠</span> Door-to-Door</div>
-              <div class="pillar"><span>📍</span> Tracking</div>
+              <div class="pillar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                <span>Express Cargo</span>
+              </div>
+              <div class="pillar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05"/><path d="M12 22.08V12"/></svg>
+                <span>Box &amp; Pallet</span>
+              </div>
+              <div class="pillar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                <span>GST &amp; E-Way</span>
+              </div>
+              <div class="pillar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Door-to-Door</span>
+              </div>
+              <div class="pillar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span>38 Districts</span>
+              </div>
+              <div class="pillar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <span>Live POD</span>
+              </div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Enterprise Network KPI Bar -->
+    <section class="network-metrics-strip" aria-label="Network Highlights">
+      <div class="container network-metrics-grid">
+        <div class="metric-item">
+          <strong>38 / 38</strong>
+          <span>Bihar Districts Covered</span>
+        </div>
+        <div class="metric-item">
+          <strong>6:00 PM</strong>
+          <span>Daily Patna HQ Dispatch Cutoff</span>
+        </div>
+        <div class="metric-item">
+          <strong>₹7 / kg</strong>
+          <span>Transparent Flat Base Freight</span>
+        </div>
+        <div class="metric-item">
+          <strong>100% GST</strong>
+          <span>E-Way &amp; Tax Invoice Ready</span>
         </div>
       </div>
     </section>
@@ -200,6 +291,44 @@
               <label for="qcalc-oda"><input id="qcalc-oda" type="checkbox" /> ODA (+₹800)</label>
             </div>
             <div id="qcalc-output" class="qcalc-output"></div>
+          </div>
+        </div>
+
+        <!-- Industry Supply Chain Solutions -->
+        <div class="solutions-band">
+          <div class="solutions-head">
+            <span class="section-kicker">INDUSTRY VERTICALS</span>
+            <h3>Specialized Logistics Solutions Across Bihar</h3>
+          </div>
+          <div class="solutions-grid">
+            <div class="solution-card">
+              <div class="sol-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              </div>
+              <h4>Healthcare &amp; Pharma</h4>
+              <p>Time-definite cartons for medical distributors, hospitals &amp; surgical suppliers.</p>
+            </div>
+            <div class="solution-card">
+              <div class="sol-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              </div>
+              <h4>FMCG &amp; Wholesale</h4>
+              <p>Daily hub-to-district movement with reliable E-Way Bill and POD accountability.</p>
+            </div>
+            <div class="solution-card">
+              <div class="sol-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </div>
+              <h4>Engineering &amp; Auto Parts</h4>
+              <p>Safe transport of heavy spares, electricals, hardware &amp; industrial equipment.</p>
+            </div>
+            <div class="solution-card">
+              <div class="sol-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+              </div>
+              <h4>B2B Trade &amp; Apparel</h4>
+              <p>Weather-protected parcel &amp; bale handling with monthly consolidated billing.</p>
+            </div>
           </div>
         </div>
       </div>
